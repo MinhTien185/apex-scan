@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ApexScan PDF</string>
+    <string name="home_subtitle">Quét tài liệu &amp; Studio xử lý PDF</string>
+    <string name="action_scan_camera">Quét Camera</string>
+    <string name="action_import_gallery">Chọn ảnh có sẵn</string>
+    <string name="search_placeholder">Tìm kiếm tài liệu…</string>
+    <string name="empty_title">Sẵn sàng quét tài liệu</string>
+    <string name="empty_subtitle">Quét tự động bằng camera, chọn ảnh có sẵn hoặc dùng Công cụ xử lý PDF nhanh ở trên.</string>
+    <string name="recent_documents">Tài liệu gần đây</string>
+    <string name="stats_docs">%1$d tài liệu</string>
+    <string name="stats_pages">%1$d trang</string>
+    <string name="pages_count">%1$d trang</string>
+    <string name="page_single">1 trang</string>
+    <string name="delete_document">Xóa</string>
+    <string name="share_pdf">Chia sẻ PDF</string>
+    <string name="open_pdf">Mở PDF</string>
+    <string name="language_toggle">EN</string>
+    <string name="sha256_label">SHA-256</string>
+    <string name="cancel">Hủy</string>
+    <string name="apply">Thực hiện</string>
+    <string name="processing">Đang xử lý PDF…</string>
+
+    <!-- Quick PDF Tools -->
+    <string name="tools_section_title">Công cụ xử lý PDF nhanh</string>
+    <string name="tool_merge">Gộp PDF</string>
+    <string name="tool_merge_desc">Ghép 2+ file PDF</string>
+    <string name="tool_split">Tách trang</string>
+    <string name="tool_split_desc">Trích xuất dải trang</string>
+    <string name="tool_compress">Nén PDF</string>
+    <string name="tool_compress_desc">Giảm dung lượng nhanh</string>
+    <string name="tool_watermark">Đóng dấu mờ</string>
+    <string name="tool_watermark_desc">Chèn chữ chéo bảo vệ</string>
+
+    <string name="split_dialog_title">Tách / Trích xuất trang PDF</string>
+    <string name="split_range_label">Dải trang (vd: 1-3, 5)</string>
+    <string name="split_page_info">File đã chọn có %1$d trang</string>
+
+    <string name="compress_dialog_title">Nén dung lượng PDF</string>
+    <string name="compress_level_light">Chất lượng cao (85%)</string>
+    <string name="compress_level_balanced">Cân bằng (65%)</string>
+    <string name="compress_level_strong">Siêu nhẹ (45%)</string>
+
+    <string name="watermark_dialog_title">Đóng dấu mờ (Watermark)</string>
+    <string name="watermark_text_label">Nội dung dấu mờ</string>
+    <string name="watermark_default">BẢN SAO</string>
+
+    <string name="tool_success_generic">Đã tạo %1$s! (%2$s)</string>
+    <string name="tool_success_compress">Đã nén: %1$s → %2$s</string>
+    <string name="tool_error">Xử lý PDF thất bại: %1$s</string>
+    <string name="tool_need_two_pdfs">Hãy chọn ít nhất 2 file PDF để gộp.</string>
+    <string name="tool_invalid_range">Dải trang không hợp lệ. Ví dụ đúng: 1-2, 4.</string>
+
+    <!-- Camera screen -->
+    <string name="capture_auto">Tự chụp</string>
+    <string name="capture_manual">Thủ công</string>
+    <string name="status_searching">Căn chỉnh tài liệu vào khung hình</string>
+    <string name="status_hold_steady">Giữ yên… đang tự động chụp</string>
+    <string name="status_captured">Đã chụp!</string>
+    <string name="status_manual_ready">Nhấn nút chụp để lưu trang</string>
+    <string name="camera_permission_title">Cần quyền truy cập Camera</string>
+    <string name="camera_permission_desc">ApexScan PDF cần quyền camera để quét tài liệu trực tiếp. Bạn vẫn có thể chọn ảnh có sẵn từ thư viện.</string>
+    <string name="grant_permission">Cấp quyền</string>
+    <string name="flash_on">Bật đèn flash</string>
+    <string name="flash_off">Tắt đèn flash</string>
+    <string name="review_pages">Xem lại (%1$d)</string>
+    <string name="import_btn">Thư viện</string>
+    <string name="back">Quay lại</string>
+
+    <!-- Review & Export screen -->
+    <string name="review_title">Chỉnh sửa &amp; Xuất PDF</string>
+    <string name="doc_name_label">Tên tài liệu</string>
+    <string name="default_doc_name">Quet_%1$s</string>
+    <string name="filter_section_title">Chế độ màu &amp; loại giấy</string>
+    <string name="filter_original">Ảnh gốc</string>
+    <string name="filter_magic_color">Màu thông minh</string>
+    <string name="filter_colored_paper">Giấy màu</string>
+    <string name="filter_crisp_bw">Trắng đen nét</string>
+    <string name="filter_grayscale">Thang xám</string>
+    <string name="filter_warm_paper">Giấy cũ / vàng</string>
+    <string name="apply_all">Áp dụng tất cả</string>
+    <string name="rotate_page">Xoay</string>
+    <string name="auto_crop">Cắt tự động</string>
+    <string name="remove_page">Xóa trang</string>
+    <string name="move_left">Sang trái</string>
+    <string name="move_right">Sang phải</string>
+    <string name="add_more_pages">Thêm trang</string>
+    <string name="export_pdf">Xuất PDF</string>
+    <string name="exporting">Đang tạo file PDF…</string>
+    <string name="export_success">Đã lưu PDF! SHA-256: %1$s</string>
+    <string name="export_error">Không thể xuất PDF: %1$s</string>
+    <string name="no_pages_error">Hãy chụp hoặc chọn ít nhất 1 trang trước.</string>
+    <string name="page_indicator">Trang %1$d / %2$d</string>
+    <!-- Transform, Fold Warp & Smart Paper Fill Studio -->
+    <string name="studio_title">Biến dạng &amp; Chỉnh trang gập</string>
+    <string name="reset_transform">Đặt lại</string>
+    <string name="tab_free_transform">Biến dạng</string>
+    <string name="tab_fold_warp">Trang gập</string>
+    <string name="tab_paper_fill">Lấp nền</string>
+    <string name="hint_free_transform">Kéo 4 góc xanh lá để chỉnh phối cảnh hoặc 4 điểm giữa xanh ngọc để kéo nghiêng đa trục.</string>
+    <string name="warp_axis_none">Tắt</string>
+    <string name="warp_axis_vertical">Gập dọc</string>
+    <string name="warp_axis_horizontal">Gập ngang</string>
+    <string name="warp_curvature_label">Độ uốn / làm phẳng trang gập: %1$d%%</string>
+    <string name="warp_crease_label">Vị trí đường gập trục: %1$d%%</string>
+    <string name="fill_mode_none">Không</string>
+    <string name="fill_mode_paper">Màu nền giấy</string>
+    <string name="fill_mode_white">Trắng</string>
+    <string name="fill_padding_label">Lấp đầy viền nền giấy: %1$d%%</string>
+    <string name="aspect_fit">Vừa khít</string>
+    <string name="aspect_a4_portrait">A4 dọc</string>
+    <string name="aspect_a4_landscape">A4 ngang</string>
+</resources>
