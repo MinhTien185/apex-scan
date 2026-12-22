@@ -110,4 +110,47 @@
     <string name="aspect_fit">Vừa khít</string>
     <string name="aspect_a4_portrait">A4 dọc</string>
     <string name="aspect_a4_landscape">A4 ngang</string>
+    <string name="add_vertical_axis">Trục dọc</string>
+    <string name="add_horizontal_axis">Trục ngang</string>
+    <string name="hint_multi_axis_empty">Nhấn Trục dọc hoặc Trục ngang để thêm nhiều đường gập. Kéo trực tiếp từng trục trên ảnh để căn chỉnh.</string>
+    <string name="axis_chip_label">Trục %1$d (%2$s)</string>
+    <string name="delete_axis">Xóa trục</string>
+    <string name="warp_influence_label">Độ rộng ảnh hưởng: %1$d%%</string>
+    <!-- Extended Tools v1.4.0 -->
+    <string name="cat_scan">Quét &amp; Khôi phục</string>
+    <string name="cat_convert">Chuyển đổi &amp; Ghép</string>
+    <string name="cat_edit">Sửa, Đóng dấu &amp; In</string>
+    <string name="tool_id_card">Thẻ ID</string>
+    <string name="tool_timestamp">Nhãn thời gian</string>
+    <string name="tool_restore_photo">Khôi phục ảnh</string>
+    <string name="tool_pdf_to_img">PDF thành ảnh</string>
+    <string name="tool_pdf_to_long">PDF ảnh dài</string>
+    <string name="tool_sign_pdf">Ký tên</string>
+    <string name="tool_logo_watermark">Thêm logo mờ</string>
+    <string name="tool_remove_stamp">Xóa dấu</string>
+    <string name="tool_print_pdf">In PDF</string>
+    <string name="sign_hint">Ký tay trực tiếp lên khung trắng, sau đó chọn file PDF để chèn chữ ký vào trang cuối.</string>
+    <string name="clear_signature">Xóa ký</string>
+    <string name="saved_to_gallery">Đã lưu vào Pictures/ApexScan: %1$s</string>
+    <string name="saved_images_count">Đã lưu %1$d ảnh vào Pictures/ApexScan!</string>
+    <!-- v1.5.0 ML Kit OCR, QR, Lock PDF, Word/Excel Export -->
+    <string name="tool_ocr">Trích văn bản</string>
+    <string name="tool_qr">Quét mã QR</string>
+    <string name="tool_to_word">Thành Word</string>
+    <string name="tool_to_excel">Thành Excel</string>
+    <string name="tool_lock_pdf">Khóa PDF</string>
+    <string name="ocr_empty">Không phát hiện văn bản rõ nét.</string>
+    <string name="qr_empty">Không phát hiện mã QR hoặc mã vạch nào.</string>
+    <string name="copy_text">Sao chép</string>
+    <string name="copied_to_clipboard">Đã sao chép vào bộ nhớ tạm!</string>
+    <string name="lock_dialog_title">Khóa mật khẩu cho PDF</string>
+    <string name="lock_password_label">Mật khẩu bảo vệ (AES-128)</string>
+    <string name="lock_success">Đã khóa &amp; lưu PDF: %1$s</string>
+    <string name="exported_file_ready">Đã xuất file: %1$s</string>
+    <!-- v1.6.0 Floating Nav UI Polish -->
+    <string name="nav_files">Tài liệu</string>
+    <string name="nav_tools">Công cụ</string>
+    <string name="quick_access_title">Truy cập nhanh</string>
+    <string name="see_all_tools">Xem tất cả</string>
+    <string name="tools_hub_subtitle">19 công cụ offline chia gọn theo nhóm</string>
 </resources>

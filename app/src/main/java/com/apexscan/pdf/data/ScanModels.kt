@@ -10,10 +10,26 @@ enum class CaptureMode {
 }
 
 enum class PdfToolType {
+    // Existing core tools
     MERGE,
     SPLIT,
     COMPRESS,
-    WATERMARK
+    WATERMARK,
+    // New v1.4.0 tools from feature request
+    ID_CARD,
+    TIMESTAMP,
+    PDF_TO_IMAGES,
+    PDF_TO_LONG_IMAGE,
+    ADD_LOGO_WATERMARK,
+    REMOVE_STAMP,
+    RESTORE_PHOTO,
+    SIGN_PDF,
+    PRINT_PDF,
+    OCR_EXTRACT,
+    SCAN_QR,
+    LOCK_PDF,
+    EXPORT_WORD,
+    EXPORT_EXCEL
 }
 
 enum class CompressPreset(val jpegQuality: Int, val scaleFactor: Float) {
@@ -37,11 +53,20 @@ enum class FoldAxis(@StringRes val labelRes: Int) {
     HORIZONTAL(R.string.warp_axis_horizontal)
 }
 
-data class WarpParams(
-    val axis: FoldAxis = FoldAxis.NONE,
-    val curvature: Float = 0f,       // -1f..1f (negative = concave crease, positive = convex bulge)
-    val creasePosition: Float = 0.5f // 0.2f..0.8f along the perpendicular axis
+data class WarpAxisItem(
+    val id: String = UUID.randomUUID().toString(),
+    val axis: FoldAxis = FoldAxis.VERTICAL,
+    val position: Float = 0.5f,
+    val curvature: Float = 0.0f,
+    val influence: Float = 0.26f
 )
+
+data class WarpParams(
+    val axes: List<WarpAxisItem> = emptyList()
+) {
+    val hasActiveWarp: Boolean
+        get() = axes.any { it.axis != FoldAxis.NONE && kotlin.math.abs(it.curvature) > 0.005f }
+}
 
 enum class FillMode(@StringRes val labelRes: Int) {
     NONE(R.string.fill_mode_none),
@@ -98,4 +123,5 @@ sealed interface AppScreen {
     data object Camera : AppScreen
     data object Review : AppScreen
     data class Transform(val pageIndex: Int) : AppScreen
+    data object SignaturePad : AppScreen
 }

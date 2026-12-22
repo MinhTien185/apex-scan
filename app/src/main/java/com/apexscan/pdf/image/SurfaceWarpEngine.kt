@@ -3,7 +3,9 @@ package com.apexscan.pdf.image
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.RectF
 import com.apexscan.pdf.data.CanvasAspect
 import com.apexscan.pdf.data.FillMode
 import com.apexscan.pdf.data.FoldAxis
@@ -11,69 +13,82 @@ import com.apexscan.pdf.data.QuadPoints
 import com.apexscan.pdf.data.WarpParams
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Pure Android native geometry engine providing:
+ * Optimized native Android geometry engine (v1.3.0):
  * 1. Photoshop-style multi-axis free transform (perspective quad + edge skew).
- * 2. Smooth 16x16 mesh surface warping for folded/creased book & receipt pages.
- * 3. Dominant paper-tone background color sampling & full-canvas smart fill.
+ * 2. High-resolution 24x24 mesh surface warp with additive Gaussian multi-axis
+ *    superposition (supports unlimited independent vertical & horizontal fold axes
+ *    with per-axis influence width/falloff!).
+ * 3. Outlier-rejected paper background color sampling & full-canvas smart fill.
  */
 object SurfaceWarpEngine {
 
-    private const val MESH_COLS = 16
-    private const val MESH_ROWS = 16
+    private const val MESH_COLS = 24
+    private const val MESH_ROWS = 24
 
     /**
-     * Samples the dominant paper background color from the four inner border bands
-     * using median R, G, B channels (resistant to dark ink strokes & desk edges).
+     * Samples the dominant paper background color with luminance outlier rejection
+     * so dark desk borders, fingers, or dense ink near edges never skew the tone.
      */
     fun samplePaperBackgroundColor(bitmap: Bitmap): Int {
         val w = bitmap.width
         val h = bitmap.height
         if (w < 8 || h < 8) return Color.WHITE
 
-        val rs = ArrayList<Int>(240)
-        val gs = ArrayList<Int>(240)
-        val bs = ArrayList<Int>(240)
-
-        val stepX = max(1, w / 28)
-        val stepY = max(1, h / 28)
+        val samples = ArrayList<Int>(260)
+        val stepX = max(1, w / 26)
+        val stepY = max(1, h / 26)
         val bandX = max(2, (w * 0.12f).toInt())
         val bandY = max(2, (h * 0.12f).toInt())
 
-        // Sample top & bottom inner bands
+        val topY = (h * 0.06f).toInt().coerceIn(0, h - 1)
+        val botY = (h * 0.94f).toInt().coerceIn(0, h - 1)
+        val leftX = (w * 0.06f).toInt().coerceIn(0, w - 1)
+        val rightX = (w * 0.94f).toInt().coerceIn(0, w - 1)
+
         for (x in bandX until (w - bandX) step stepX) {
-            val cTop = bitmap.getPixel(x, (h * 0.06f).toInt().coerceIn(0, h - 1))
-            val cBot = bitmap.getPixel(x, (h * 0.94f).toInt().coerceIn(0, h - 1))
-            rs.add(Color.red(cTop)); gs.add(Color.green(cTop)); bs.add(Color.blue(cTop))
-            rs.add(Color.red(cBot)); gs.add(Color.green(cBot)); bs.add(Color.blue(cBot))
+            samples.add(bitmap.getPixel(x, topY))
+            samples.add(bitmap.getPixel(x, botY))
         }
-        // Sample left & right inner bands
         for (y in bandY until (h - bandY) step stepY) {
-            val cLeft = bitmap.getPixel((w * 0.06f).toInt().coerceIn(0, w - 1), y)
-            val cRight = bitmap.getPixel((w * 0.94f).toInt().coerceIn(0, w - 1), y)
-            rs.add(Color.red(cLeft)); gs.add(Color.green(cLeft)); bs.add(Color.blue(cLeft))
-            rs.add(Color.red(cRight)); gs.add(Color.green(cRight)); bs.add(Color.blue(cRight))
+            samples.add(bitmap.getPixel(leftX, y))
+            samples.add(bitmap.getPixel(rightX, y))
+        }
+        if (samples.isEmpty()) return Color.WHITE
+
+        // Sort by perceived luminance and discard darkest 35% (ink/shadows/table)
+        // and brightest 5% (specular glare)
+        samples.sortBy { c ->
+            val r = (c shr 16) and 0xFF
+            val g = (c shr 8) and 0xFF
+            val b = c and 0xFF
+            r * 299 + g * 587 + b * 114
         }
 
-        if (rs.isEmpty()) return Color.WHITE
-        rs.sort(); gs.sort(); bs.sort()
-        // Use 65th percentile to lean gently toward paper surface over shadows/ink
-        val idx = (rs.size * 0.65f).toInt().coerceIn(0, rs.lastIndex)
-        return Color.rgb(rs[idx], gs[idx], bs[idx])
+        val startIdx = (samples.size * 0.35f).toInt().coerceIn(0, samples.lastIndex)
+        val endIdx = (samples.size * 0.95f).toInt().coerceIn(startIdx + 1, samples.size)
+
+        var sumR = 0L
+        var sumG = 0L
+        var sumB = 0L
+        var count = 0
+        for (i in startIdx until endIdx) {
+            val c = samples[i]
+            sumR += (c shr 16) and 0xFF
+            sumG += (c shr 8) and 0xFF
+            sumB += c and 0xFF
+            count++
+        }
+        if (count == 0) return Color.WHITE
+        return Color.rgb((sumR / count).toInt(), (sumG / count).toInt(), (sumB / count).toInt())
     }
 
-    /**
-     * Full geometry pipeline:
-     * 1) Multi-axis perspective crop / skew using background color fill for exposed areas.
-     * 2) Surface mesh warp to flatten folded/creased pages along X or Y axis.
-     * 3) Smart background paper color padding & target aspect ratio canvas fill.
-     */
     fun processGeometry(
         source: Bitmap,
         cropQuad: QuadPoints,
@@ -87,31 +102,32 @@ object SurfaceWarpEngine {
             FillMode.WHITE -> Color.WHITE
             FillMode.NONE -> Color.TRANSPARENT
         }
+        val effectiveFill = if (fillMode == FillMode.NONE) Color.WHITE else bgColor
 
-        // Step 1: Multi-axis perspective crop (with matched background fill)
+        // Step 1: Multi-axis perspective crop / skew
         val warpedQuad = if (cropQuad != QuadPoints.FULL) {
-            applyQuadWithBackground(source, cropQuad, if (fillMode == FillMode.NONE) Color.WHITE else bgColor)
+            applyQuadWithBackground(source, cropQuad, effectiveFill)
         } else {
             source.copy(Bitmap.Config.ARGB_8888, false)
         }
 
-        // Step 2: Mesh surface warp along crease axis (folded page flattening)
-        val surfaceFixed = if (warpParams.axis != FoldAxis.NONE && abs(warpParams.curvature) > 0.005f) {
-            val out = applyFoldMeshWarp(warpedQuad, warpParams, if (fillMode == FillMode.NONE) Color.WHITE else bgColor)
+        // Step 2: Multi-axis Gaussian surface mesh warp
+        val surfaceFixed = if (warpParams.hasActiveWarp) {
+            val out = applyMultiAxisMeshWarp(warpedQuad, warpParams, effectiveFill)
             if (out != warpedQuad) warpedQuad.recycle()
             out
         } else {
             warpedQuad
         }
 
-        // Step 3: Fill to target canvas aspect & padding using sampled paper color
+        // Step 3: Fill to target canvas aspect & padding using sampled paper tone
         val needsCanvasFill = fillPadding > 0.005f || fillAspect != CanvasAspect.FIT
         return if (needsCanvasFill) {
             val padded = applySmartCanvasFill(
                 src = surfaceFixed,
                 paddingFraction = fillPadding.coerceIn(0f, 0.22f),
                 aspect = fillAspect,
-                fillColor = if (fillMode == FillMode.NONE) Color.WHITE else bgColor
+                fillColor = effectiveFill
             )
             if (padded != surfaceFixed) surfaceFixed.recycle()
             padded
@@ -145,7 +161,7 @@ object SurfaceWarpEngine {
             0f, outH.toFloat()
         )
 
-        val matrix = android.graphics.Matrix()
+        val matrix = Matrix()
         matrix.setPolyToPoly(srcPts, 0, dstPts, 0, 4)
 
         val output = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
@@ -157,10 +173,13 @@ object SurfaceWarpEngine {
     }
 
     /**
-     * Smooth mesh warp along either vertical or horizontal fold axis using Android's
-     * hardware-accelerated Canvas.drawBitmapMesh.
+     * Superposes any number of vertical & horizontal crease axes using a
+     * smooth Gaussian falloff kernel exp(-d^2 / (2 * sigma^2)).
      */
-    fun applyFoldMeshWarp(src: Bitmap, warp: WarpParams, bgColor: Int): Bitmap {
+    fun applyMultiAxisMeshWarp(src: Bitmap, warp: WarpParams, bgColor: Int): Bitmap {
+        val activeAxes = warp.axes.filter { it.axis != FoldAxis.NONE && abs(it.curvature) > 0.005f }
+        if (activeAxes.isEmpty()) return src
+
         val w = src.width.toFloat()
         val h = src.height.toFloat()
         val output = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
@@ -168,43 +187,47 @@ object SurfaceWarpEngine {
         canvas.drawColor(bgColor)
 
         val verts = FloatArray((MESH_COLS + 1) * (MESH_ROWS + 1) * 2)
-        val crease = warp.creasePosition.coerceIn(0.2f, 0.8f)
-        val strength = warp.curvature.coerceIn(-1f, 1f)
-
         var idx = 0
+
         for (row in 0..MESH_ROWS) {
             val v = row.toFloat() / MESH_ROWS
+            val centeredV = v - 0.5f
             for (col in 0..MESH_COLS) {
                 val u = col.toFloat() / MESH_COLS
-                var x = u * w
-                var y = v * h
+                val centeredU = u - 0.5f
 
-                when (warp.axis) {
-                    FoldAxis.VERTICAL -> {
-                        // Fold crease runs vertically at x = crease * w
-                        val distFromCrease = (u - crease)
-                        val span = max(crease, 1f - crease)
-                        val normDist = (abs(distFromCrease) / span).coerceIn(0f, 1f)
-                        // Smooth bell peaking at crease line, tapering to edges
-                        val ridge = cos(normDist * PI / 2.0).toFloat()
-                        // Vertical bow + subtle horizontal pull-in near crease to flatten book curve
-                        y += strength * ridge * (v - 0.5f) * h * 0.22f
-                        x += strength * sin(distFromCrease * PI).toFloat() * w * 0.045f * (1f - abs(v - 0.5f))
+                var dx = 0f
+                var dy = 0f
+
+                for (item in activeAxes) {
+                    val pos = item.position.coerceIn(0.08f, 0.92f)
+                    val strength = item.curvature.coerceIn(-1f, 1f)
+                    val sigma = item.influence.coerceIn(0.10f, 0.60f)
+                    val invTwoSigmaSq = 1f / (2f * sigma * sigma)
+
+                    when (item.axis) {
+                        FoldAxis.VERTICAL -> {
+                            val dist = u - pos
+                            val gaussian = exp(-(dist * dist) * invTwoSigmaSq).toFloat()
+                            // Flattens vertical bow along crease + smooth lateral pull-in
+                            dy += strength * gaussian * centeredV * h * 0.22f
+                            dx += strength * gaussian * sin((dist / sigma).coerceIn(-1.5f, 1.5f) * (PI / 2.0)).toFloat() * w * 0.042f * (1f - abs(centeredV))
+                        }
+                        FoldAxis.HORIZONTAL -> {
+                            val dist = v - pos
+                            val gaussian = exp(-(dist * dist) * invTwoSigmaSq).toFloat()
+                            dx += strength * gaussian * centeredU * w * 0.22f
+                            dy += strength * gaussian * sin((dist / sigma).coerceIn(-1.5f, 1.5f) * (PI / 2.0)).toFloat() * h * 0.042f * (1f - abs(centeredU))
+                        }
+                        FoldAxis.NONE -> Unit
                     }
-                    FoldAxis.HORIZONTAL -> {
-                        // Fold crease runs horizontally at y = crease * h
-                        val distFromCrease = (v - crease)
-                        val span = max(crease, 1f - crease)
-                        val normDist = (abs(distFromCrease) / span).coerceIn(0f, 1f)
-                        val ridge = cos(normDist * PI / 2.0).toFloat()
-                        x += strength * ridge * (u - 0.5f) * w * 0.22f
-                        y += strength * sin(distFromCrease * PI).toFloat() * h * 0.045f * (1f - abs(u - 0.5f))
-                    }
-                    FoldAxis.NONE -> Unit
                 }
 
-                verts[idx++] = x
-                verts[idx++] = y
+                // Soft safety clamp to avoid extreme mesh self-folding
+                val finalX = (u * w + dx).coerceIn(-w * 0.35f, w * 1.35f)
+                val finalY = (v * h + dy).coerceIn(-h * 0.35f, h * 1.35f)
+                verts[idx++] = finalX
+                verts[idx++] = finalY
             }
         }
 
@@ -213,10 +236,6 @@ object SurfaceWarpEngine {
         return output
     }
 
-    /**
-     * Fills the entire target page canvas with the sampled paper background color
-     * and centers the transformed document with clean uniform margins.
-     */
     private fun applySmartCanvasFill(
         src: Bitmap,
         paddingFraction: Float,
@@ -250,12 +269,15 @@ object SurfaceWarpEngine {
         val canvas = Canvas(output)
         canvas.drawColor(fillColor)
 
-        val scale = min((outW * (1f - paddingFraction * 2f)) / baseW, (outH * (1f - paddingFraction * 2f)) / baseH)
+        val scale = min(
+            (outW * (1f - paddingFraction * 2f)) / baseW,
+            (outH * (1f - paddingFraction * 2f)) / baseH
+        )
         val drawW = baseW * scale
         val drawH = baseH * scale
         val left = (outW - drawW) / 2f
         val top = (outH - drawH) / 2f
-        val dst = android.graphics.RectF(left, top, left + drawW, top + drawH)
+        val dst = RectF(left, top, left + drawW, top + drawH)
 
         val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
         canvas.drawBitmap(src, null, dst, paint)

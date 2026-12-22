@@ -110,4 +110,47 @@
     <string name="aspect_fit">Fit</string>
     <string name="aspect_a4_portrait">A4 Portrait</string>
     <string name="aspect_a4_landscape">A4 Landscape</string>
+    <string name="add_vertical_axis">Vertical Axis</string>
+    <string name="add_horizontal_axis">Horizontal Axis</string>
+    <string name="hint_multi_axis_empty">Tap Vertical or Horizontal Axis above to add multiple fold creases. Drag any line directly on the page.</string>
+    <string name="axis_chip_label">Axis %1$d (%2$s)</string>
+    <string name="delete_axis">Remove axis</string>
+    <string name="warp_influence_label">Influence width: %1$d%%</string>
+    <!-- Extended Tools v1.4.0 -->
+    <string name="cat_scan">Scan &amp; Restore</string>
+    <string name="cat_convert">Convert &amp; Combine</string>
+    <string name="cat_edit">Edit, Stamp &amp; Print</string>
+    <string name="tool_id_card">ID Card</string>
+    <string name="tool_timestamp">Timestamp</string>
+    <string name="tool_restore_photo">Restore Photo</string>
+    <string name="tool_pdf_to_img">PDF to Images</string>
+    <string name="tool_pdf_to_long">PDF Long Img</string>
+    <string name="tool_sign_pdf">Sign PDF</string>
+    <string name="tool_logo_watermark">Logo Mark</string>
+    <string name="tool_remove_stamp">Remove Stamp</string>
+    <string name="tool_print_pdf">Print PDF</string>
+    <string name="sign_hint">Draw your signature with your finger, then pick a PDF to stamp on the last page.</string>
+    <string name="clear_signature">Clear</string>
+    <string name="saved_to_gallery">Saved to Pictures/ApexScan: %1$s</string>
+    <string name="saved_images_count">Saved %1$d images to Pictures/ApexScan!</string>
+    <!-- v1.5.0 ML Kit OCR, QR, Lock PDF, Word/Excel Export -->
+    <string name="tool_ocr">OCR Text</string>
+    <string name="tool_qr">QR Scanner</string>
+    <string name="tool_to_word">To Word</string>
+    <string name="tool_to_excel">To Excel</string>
+    <string name="tool_lock_pdf">Lock PDF</string>
+    <string name="ocr_empty">No readable text detected.</string>
+    <string name="qr_empty">No QR code or barcode detected.</string>
+    <string name="copy_text">Copy</string>
+    <string name="copied_to_clipboard">Copied to clipboard!</string>
+    <string name="lock_dialog_title">Encrypt PDF with Password</string>
+    <string name="lock_password_label">Password (AES-128)</string>
+    <string name="lock_success">PDF locked &amp; saved: %1$s</string>
+    <string name="exported_file_ready">Exported: %1$s</string>
+    <!-- v1.6.0 Floating Nav UI Polish -->
+    <string name="nav_files">Files</string>
+    <string name="nav_tools">Tools</string>
+    <string name="quick_access_title">Quick Access</string>
+    <string name="see_all_tools">See all</string>
+    <string name="tools_hub_subtitle">19 offline tools organized by workflow</string>
 </resources>
