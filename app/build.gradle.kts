@@ -27,8 +27,8 @@ android {
         applicationId = "com.apexscan.pdf"
         minSdk = 24
         targetSdk = 35
-        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull()) ?: 3
-        versionName = System.getenv("APP_VERSION_NAME") ?: "1.2.0"
+        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull()) ?: 7
+        versionName = System.getenv("APP_VERSION_NAME") ?: "1.6.0-liquid"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("en", "vi")
@@ -81,7 +81,7 @@ android {
 
     packaging {
         resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "/META-INF/{AL2.0,LGPL2.1,DEPENDENCIES,INDEX.LIST,NOTICE,LICENSE*}"
         }
     }
 }
@@ -116,6 +116,13 @@ dependencies {
 
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+
+    // On-device ML Kit OCR & Barcode Scanning
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+
+    // Real AES-128 PDF Password Encryption
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 
     // Testing
     testImplementation("junit:junit:4.13.2")

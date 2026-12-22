@@ -1,6 +1,7 @@
 package com.apexscan.pdf.ui
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -32,7 +33,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -46,10 +50,13 @@ import com.apexscan.pdf.data.QuadPoints
 import com.apexscan.pdf.data.ScanDocument
 import com.apexscan.pdf.data.ScannedPage
 import com.apexscan.pdf.pdf.PdfExporter
+import com.apexscan.pdf.pdf.AdvancedToolsEngine
+import com.apexscan.pdf.pdf.PdfExtendedToolkit
 import com.apexscan.pdf.pdf.PdfToolkit
 import com.apexscan.pdf.ui.screens.CameraScanScreen
 import com.apexscan.pdf.ui.screens.HomeScreen
 import com.apexscan.pdf.ui.screens.ReviewExportScreen
+import com.apexscan.pdf.ui.screens.SignaturePadScreen
 import com.apexscan.pdf.ui.screens.TransformWarpScreen
 import com.apexscan.pdf.util.LocaleManager
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +68,7 @@ import java.io.FileOutputStream
 @Composable
 fun ApexScanApp() {
     val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val repository = remember { DocumentRepository(context) }
@@ -70,13 +78,20 @@ fun ApexScanApp() {
     val sessionPages = remember { mutableStateListOf<ScannedPage>() }
     var isBusy by remember { mutableStateOf(false) }
 
-    // Quick PDF Tools state
     var pendingTool by remember { mutableStateOf<PdfToolType?>(null) }
     var activeToolUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingSignatureBmp by remember { mutableStateOf<Bitmap?>(null) }
     var activeToolPageCount by remember { mutableStateOf(0) }
     var showSplitDialog by remember { mutableStateOf(false) }
     var showCompressDialog by remember { mutableStateOf(false) }
     var showWatermarkDialog by remember { mutableStateOf(false) }
+    var showLockDialog by remember { mutableStateOf(false) }
+    var textResultDialogTitle by remember { mutableStateOf<String?>(null) }
+    var textResultDialogBody by remember { mutableStateOf("") }
+
+    fun showMsg(msg: String) {
+        scope.launch { snackbarHostState.showSnackbar(msg) }
+    }
 
     fun copyUriToTempFile(uri: Uri): File? = runCatching {
         val target = File(repository.pagesDir, "import_${System.currentTimeMillis()}_${uri.hashCode()}.jpg")
@@ -94,11 +109,7 @@ fun ApexScanApp() {
                 val imported = withContext(Dispatchers.IO) {
                     uris.mapNotNull { uri ->
                         copyUriToTempFile(uri)?.let { file ->
-                            ScannedPage(
-                                originalPath = file.absolutePath,
-                                filter = PaperFilter.MAGIC_COLOR,
-                                cropQuad = QuadPoints.FULL
-                            )
+                            ScannedPage(originalPath = file.absolutePath, filter = PaperFilter.MAGIC_COLOR, cropQuad = QuadPoints.FULL)
                         }
                     }
                 }
@@ -108,43 +119,123 @@ fun ApexScanApp() {
         }
     }
 
+    val idCardPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 2)
+    ) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        isBusy = true
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    PdfExtendedToolkit.createIdCardPdf(context, uris[0], uris.getOrNull(1), repository.exportsDir)
+                }
+            }.onSuccess { doc ->
+                documents = repository.saveDocument(doc)
+                isBusy = false
+                showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
+            }.onFailure { err ->
+                isBusy = false
+                showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
+            }
+        }
+    }
+
+    val ocrOrQrImagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        isBusy = true
+        scope.launch {
+            if (pendingTool == PdfToolType.SCAN_QR) {
+                runCatching {
+                    withContext(Dispatchers.IO) { AdvancedToolsEngine.scanBarcodesFromImageUri(context, uri) }
+                }.onSuccess { values ->
+                    isBusy = false
+                    if (values.isEmpty()) {
+                        showMsg(context.getString(R.string.qr_empty))
+                    } else {
+                        textResultDialogTitle = context.getString(R.string.tool_qr)
+                        textResultDialogBody = values.joinToString("\n\n")
+                    }
+                }.onFailure { err ->
+                    isBusy = false
+                    showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
+                }
+            } else {
+                runCatching {
+                    withContext(Dispatchers.IO) { AdvancedToolsEngine.extractTextFromImageUri(context, uri) }
+                }.onSuccess { txt ->
+                    isBusy = false
+                    textResultDialogTitle = context.getString(R.string.tool_ocr)
+                    textResultDialogBody = txt.ifBlank { context.getString(R.string.ocr_empty) }
+                }.onFailure { err ->
+                    isBusy = false
+                    showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
+                }
+            }
+        }
+    }
+
+    val restorePhotoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        isBusy = true
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) { PdfExtendedToolkit.restorePhotoToGallery(context, uri) }
+            }.onSuccess { name ->
+                isBusy = false
+                showMsg(context.getString(R.string.saved_to_gallery, name))
+            }.onFailure { err ->
+                isBusy = false
+                showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
+            }
+        }
+    }
+
+    val logoImagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { logoUri ->
+        val pdfUri = activeToolUri ?: return@rememberLauncherForActivityResult
+        if (logoUri == null) return@rememberLauncherForActivityResult
+        isBusy = true
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    PdfExtendedToolkit.addLogoWatermark(context, pdfUri, logoUri, repository.exportsDir)
+                }
+            }.onSuccess { doc ->
+                documents = repository.saveDocument(doc)
+                isBusy = false
+                showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
+            }.onFailure { err ->
+                isBusy = false
+                showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
+            }
+        }
+    }
+
     val mergePdfPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.size < 2) {
-            if (uris.isNotEmpty()) {
-                scope.launch {
-                    snackbarHostState.showSnackbar(context.getString(R.string.tool_need_two_pdfs))
-                }
-            }
+            if (uris.isNotEmpty()) showMsg(context.getString(R.string.tool_need_two_pdfs))
             return@rememberLauncherForActivityResult
         }
         isBusy = true
         scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
-                    PdfToolkit.mergePdfs(
-                        context = context,
-                        uris = uris,
-                        outputTitle = "Merged_${System.currentTimeMillis() % 100000}",
-                        exportsDir = repository.exportsDir
-                    )
+                    PdfToolkit.mergePdfs(context, uris, "Merged_${System.currentTimeMillis() % 100000}", repository.exportsDir)
                 }
             }.onSuccess { doc ->
                 documents = repository.saveDocument(doc)
                 isBusy = false
-                snackbarHostState.showSnackbar(
-                    context.getString(
-                        R.string.tool_success_generic,
-                        doc.title,
-                        PdfToolkit.formatFileSize(doc.fileSizeBytes)
-                    )
-                )
+                showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
             }.onFailure { err ->
                 isBusy = false
-                snackbarHostState.showSnackbar(
-                    context.getString(R.string.tool_error, err.localizedMessage ?: "Error")
-                )
+                showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
             }
         }
     }
@@ -155,33 +246,162 @@ fun ApexScanApp() {
         if (uri == null) return@rememberLauncherForActivityResult
         activeToolUri = uri
         when (pendingTool) {
-            PdfToolType.SPLIT -> {
-                scope.launch {
-                    activeToolPageCount = withContext(Dispatchers.IO) {
-                        PdfToolkit.getPdfPageCount(context, uri)
-                    }
-                    showSplitDialog = true
-                }
+            PdfToolType.SPLIT -> scope.launch {
+                activeToolPageCount = withContext(Dispatchers.IO) { PdfToolkit.getPdfPageCount(context, uri) }
+                showSplitDialog = true
             }
             PdfToolType.COMPRESS -> showCompressDialog = true
             PdfToolType.WATERMARK -> showWatermarkDialog = true
+            PdfToolType.PDF_TO_IMAGES -> {
+                isBusy = true
+                scope.launch {
+                    runCatching {
+                        withContext(Dispatchers.IO) { PdfExtendedToolkit.pdfToImages(context, uri) }
+                    }.onSuccess { count ->
+                        isBusy = false
+                        showMsg(context.getString(R.string.saved_images_count, count))
+                    }.onFailure { err ->
+                        isBusy = false
+                        showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
+                    }
+                }
+            }
+            PdfToolType.PDF_TO_LONG_IMAGE -> {
+                isBusy = true
+                scope.launch {
+                    runCatching {
+                        withContext(Dispatchers.IO) { PdfExtendedToolkit.pdfToLongImage(context, uri) }
+                    }.onSuccess { name ->
+                        isBusy = false
+                        showMsg(context.getString(R.string.saved_to_gallery, name))
+                    }.onFailure { err ->
+                        isBusy = false
+                        showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
+                    }
+                }
+            }
+            PdfToolType.ADD_LOGO_WATERMARK -> {
+                logoImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
+            PdfToolType.REMOVE_STAMP -> {
+                isBusy = true
+                scope.launch {
+                    runCatching {
+                        withContext(Dispatchers.IO) { PdfExtendedToolkit.removeStampsAndWatermarks(context, uri, repository.exportsDir) }
+                    }.onSuccess { doc ->
+                        documents = repository.saveDocument(doc)
+                        isBusy = false
+                        showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
+                    }.onFailure { err ->
+                        isBusy = false
+                        showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
+                    }
+                }
+            }
+            PdfToolType.TIMESTAMP -> {
+                isBusy = true
+                scope.launch {
+                    runCatching {
+                        withContext(Dispatchers.IO) { PdfExtendedToolkit.addTimestampToPdf(context, uri, repository.exportsDir) }
+                    }.onSuccess { doc ->
+                        documents = repository.saveDocument(doc)
+                        isBusy = false
+                        showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
+                    }.onFailure { err ->
+                        isBusy = false
+                        showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
+                    }
+                }
+            }
+            PdfToolType.SIGN_PDF -> {
+                val sig = pendingSignatureBmp ?: return@rememberLauncherForActivityResult
+                isBusy = true
+                scope.launch {
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            PdfExtendedToolkit.stampSignatureOnPdf(context, uri, sig, repository.exportsDir)
+                        }
+                    }.onSuccess { doc ->
+                        documents = repository.saveDocument(doc)
+                        pendingSignatureBmp = null
+                        isBusy = false
+                        showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
+                    }.onFailure { err ->
+                        isBusy = false
+                        showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
+                    }
+                }
+            }
+            PdfToolType.PRINT_PDF -> {
+                PdfExtendedToolkit.printPdf(context, uri)
+            }
+            PdfToolType.LOCK_PDF -> {
+                showLockDialog = true
+            }
+            PdfToolType.EXPORT_WORD -> {
+                isBusy = true
+                scope.launch {
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            val txt = AdvancedToolsEngine.extractTextFromPdfUri(context, uri)
+                            AdvancedToolsEngine.exportTextToDocx(txt, repository.exportsDir)
+                        }
+                    }.onSuccess { docx ->
+                        isBusy = false
+                        showMsg(context.getString(R.string.exported_file_ready, docx.name))
+                        shareExportedFile(docx, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", context.getString(R.string.tool_to_word))
+                    }.onFailure { err ->
+                        isBusy = false
+                        showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
+                    }
+                }
+            }
+            PdfToolType.EXPORT_EXCEL -> {
+                isBusy = true
+                scope.launch {
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            val txt = AdvancedToolsEngine.extractTextFromPdfUri(context, uri)
+                            AdvancedToolsEngine.exportTextToCsv(txt, repository.exportsDir)
+                        }
+                    }.onSuccess { csv ->
+                        isBusy = false
+                        showMsg(context.getString(R.string.exported_file_ready, csv.name))
+                        shareExportedFile(csv, "text/csv", context.getString(R.string.tool_to_excel))
+                    }.onFailure { err ->
+                        isBusy = false
+                        showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
+                    }
+                }
+            }
             else -> Unit
         }
     }
 
     fun triggerPdfTool(tool: PdfToolType) {
         pendingTool = tool
-        if (tool == PdfToolType.MERGE) {
-            mergePdfPicker.launch(arrayOf("application/pdf"))
-        } else {
-            singlePdfPicker.launch(arrayOf("application/pdf"))
+        when (tool) {
+            PdfToolType.MERGE -> mergePdfPicker.launch(arrayOf("application/pdf"))
+            PdfToolType.ID_CARD -> idCardPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            PdfToolType.RESTORE_PHOTO -> restorePhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            PdfToolType.SIGN_PDF -> currentScreen = AppScreen.SignaturePad
+            PdfToolType.OCR_EXTRACT, PdfToolType.SCAN_QR -> ocrOrQrImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            else -> singlePdfPicker.launch(arrayOf("application/pdf"))
         }
     }
 
+    fun shareExportedFile(file: File, mimeType: String, chooserTitle: String) {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, chooserTitle))
+    }
+
     fun openGalleryPicker() {
-        galleryPicker.launch(
-            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-        )
+        galleryPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
     fun openPdf(doc: ScanDocument) {
@@ -208,14 +428,8 @@ fun ApexScanApp() {
         context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_pdf)))
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
+    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             when (currentScreen) {
                 AppScreen.Home -> HomeScreen(
                     documents = documents,
@@ -225,10 +439,18 @@ fun ApexScanApp() {
                     onTriggerPdfTool = { triggerPdfTool(it) },
                     onOpenDocument = { openPdf(it) },
                     onShareDocument = { sharePdf(it) },
-                    onDeleteDocument = { doc ->
-                        documents = repository.deleteDocument(doc.id)
-                    },
+                    onDeleteDocument = { doc -> documents = repository.deleteDocument(doc.id) },
                     onToggleLanguage = { LocaleManager.toggleLanguage() }
+                )
+
+                AppScreen.SignaturePad -> SignaturePadScreen(
+                    onCancel = { currentScreen = AppScreen.Home },
+                    onDone = { bmp ->
+                        pendingSignatureBmp = bmp
+                        pendingTool = PdfToolType.SIGN_PDF
+                        currentScreen = AppScreen.Home
+                        singlePdfPicker.launch(arrayOf("application/pdf"))
+                    }
                 )
 
                 is AppScreen.Transform -> {
@@ -253,13 +475,7 @@ fun ApexScanApp() {
                     pagesDir = repository.pagesDir,
                     onBack = { currentScreen = AppScreen.Home },
                     onImageCaptured = { file, quad ->
-                        sessionPages.add(
-                            ScannedPage(
-                                originalPath = file.absolutePath,
-                                filter = PaperFilter.MAGIC_COLOR,
-                                cropQuad = quad
-                            )
-                        )
+                        sessionPages.add(ScannedPage(originalPath = file.absolutePath, filter = PaperFilter.MAGIC_COLOR, cropQuad = quad))
                     },
                     onImportPhotos = { openGalleryPicker() },
                     onReviewPages = { currentScreen = AppScreen.Review }
@@ -271,13 +487,9 @@ fun ApexScanApp() {
                     onBack = { currentScreen = AppScreen.Camera },
                     onAddMore = { currentScreen = AppScreen.Camera },
                     onOpenTransform = { idx -> currentScreen = AppScreen.Transform(idx) },
-                    onUpdatePage = { index, updated ->
-                        if (index in sessionPages.indices) sessionPages[index] = updated
-                    },
+                    onUpdatePage = { index, updated -> if (index in sessionPages.indices) sessionPages[index] = updated },
                     onApplyFilterAll = { filter ->
-                        for (i in sessionPages.indices) {
-                            sessionPages[i] = sessionPages[i].copy(filter = filter)
-                        }
+                        for (i in sessionPages.indices) sessionPages[i] = sessionPages[i].copy(filter = filter)
                     },
                     onDeletePage = { index ->
                         if (index in sessionPages.indices) {
@@ -297,26 +509,17 @@ fun ApexScanApp() {
                         scope.launch {
                             runCatching {
                                 withContext(Dispatchers.IO) {
-                                    PdfExporter.exportToPdf(
-                                        pages = sessionPages.toList(),
-                                        title = docTitle,
-                                        exportsDir = repository.exportsDir,
-                                        tempDir = context.cacheDir
-                                    )
+                                    PdfExporter.exportToPdf(sessionPages.toList(), docTitle, repository.exportsDir, context.cacheDir)
                                 }
                             }.onSuccess { doc ->
                                 documents = repository.saveDocument(doc)
                                 sessionPages.clear()
                                 isBusy = false
                                 currentScreen = AppScreen.Home
-                                snackbarHostState.showSnackbar(
-                                    context.getString(R.string.export_success, doc.sha256.take(12))
-                                )
+                                showMsg(context.getString(R.string.export_success, doc.sha256.take(12)))
                             }.onFailure { err ->
                                 isBusy = false
-                                snackbarHostState.showSnackbar(
-                                    context.getString(R.string.export_error, err.localizedMessage ?: "Error")
-                                )
+                                showMsg(context.getString(R.string.export_error, err.localizedMessage ?: "Error"))
                             }
                         }
                     }
@@ -325,7 +528,6 @@ fun ApexScanApp() {
         }
     }
 
-    // Split PDF Dialog
     if (showSplitDialog && activeToolUri != null) {
         var rangeText by remember { mutableStateOf("1-${activeToolPageCount.coerceAtLeast(1)}") }
         AlertDialog(
@@ -335,13 +537,7 @@ fun ApexScanApp() {
                 Column {
                     Text(stringResource(R.string.split_page_info, activeToolPageCount))
                     Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(
-                        value = rangeText,
-                        onValueChange = { rangeText = it },
-                        label = { Text(stringResource(R.string.split_range_label)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    OutlinedTextField(value = rangeText, onValueChange = { rangeText = it }, label = { Text(stringResource(R.string.split_range_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
@@ -352,38 +548,23 @@ fun ApexScanApp() {
                     scope.launch {
                         runCatching {
                             withContext(Dispatchers.IO) {
-                                PdfToolkit.splitPdf(
-                                    context = context,
-                                    uri = uri,
-                                    pageRangeExpr = rangeText,
-                                    outputTitle = "Split_${System.currentTimeMillis() % 100000}",
-                                    exportsDir = repository.exportsDir
-                                )
+                                PdfToolkit.splitPdf(context, uri, rangeText, "Split_${System.currentTimeMillis() % 100000}", repository.exportsDir)
                             }
                         }.onSuccess { doc ->
                             documents = repository.saveDocument(doc)
                             isBusy = false
-                            snackbarHostState.showSnackbar(
-                                context.getString(
-                                    R.string.tool_success_generic,
-                                    doc.title,
-                                    PdfToolkit.formatFileSize(doc.fileSizeBytes)
-                                )
-                            )
+                            showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
                         }.onFailure {
                             isBusy = false
-                            snackbarHostState.showSnackbar(context.getString(R.string.tool_invalid_range))
+                            showMsg(context.getString(R.string.tool_invalid_range))
                         }
                     }
                 }) { Text(stringResource(R.string.apply)) }
             },
-            dismissButton = {
-                TextButton(onClick = { showSplitDialog = false }) { Text(stringResource(R.string.cancel)) }
-            }
+            dismissButton = { TextButton(onClick = { showSplitDialog = false }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 
-    // Compress PDF Dialog
     if (showCompressDialog && activeToolUri != null) {
         var selectedPreset by remember { mutableStateOf(CompressPreset.BALANCED) }
         AlertDialog(
@@ -398,15 +579,9 @@ fun ApexScanApp() {
                     ).forEach { (preset, labelRes) ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { selectedPreset = preset }
-                                .padding(vertical = 4.dp)
+                            modifier = Modifier.fillMaxWidth().clickable { selectedPreset = preset }.padding(vertical = 4.dp)
                         ) {
-                            RadioButton(
-                                selected = selectedPreset == preset,
-                                onClick = { selectedPreset = preset }
-                            )
+                            RadioButton(selected = selectedPreset == preset, onClick = { selectedPreset = preset })
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(labelRes))
                         }
@@ -421,40 +596,23 @@ fun ApexScanApp() {
                     scope.launch {
                         runCatching {
                             withContext(Dispatchers.IO) {
-                                PdfToolkit.compressPdf(
-                                    context = context,
-                                    uri = uri,
-                                    preset = selectedPreset,
-                                    outputTitle = "Compressed_${System.currentTimeMillis() % 100000}",
-                                    exportsDir = repository.exportsDir
-                                )
+                                PdfToolkit.compressPdf(context, uri, selectedPreset, "Compressed_${System.currentTimeMillis() % 100000}", repository.exportsDir)
                             }
-                        }.onSuccess { (doc, originalBytes) ->
+                        }.onSuccess { (doc, orig) ->
                             documents = repository.saveDocument(doc)
                             isBusy = false
-                            snackbarHostState.showSnackbar(
-                                context.getString(
-                                    R.string.tool_success_compress,
-                                    PdfToolkit.formatFileSize(originalBytes),
-                                    PdfToolkit.formatFileSize(doc.fileSizeBytes)
-                                )
-                            )
+                            showMsg(context.getString(R.string.tool_success_compress, PdfToolkit.formatFileSize(orig), PdfToolkit.formatFileSize(doc.fileSizeBytes)))
                         }.onFailure { err ->
                             isBusy = false
-                            snackbarHostState.showSnackbar(
-                                context.getString(R.string.tool_error, err.localizedMessage ?: "Error")
-                            )
+                            showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
                         }
                     }
                 }) { Text(stringResource(R.string.apply)) }
             },
-            dismissButton = {
-                TextButton(onClick = { showCompressDialog = false }) { Text(stringResource(R.string.cancel)) }
-            }
+            dismissButton = { TextButton(onClick = { showCompressDialog = false }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 
-    // Watermark PDF Dialog
     if (showWatermarkDialog && activeToolUri != null) {
         val defaultStamp = stringResource(R.string.watermark_default)
         var stampText by remember { mutableStateOf(defaultStamp) }
@@ -462,13 +620,7 @@ fun ApexScanApp() {
             onDismissRequest = { showWatermarkDialog = false },
             title = { Text(stringResource(R.string.watermark_dialog_title)) },
             text = {
-                OutlinedTextField(
-                    value = stampText,
-                    onValueChange = { stampText = it },
-                    label = { Text(stringResource(R.string.watermark_text_label)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                OutlinedTextField(value = stampText, onValueChange = { stampText = it }, label = { Text(stringResource(R.string.watermark_text_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -478,35 +630,86 @@ fun ApexScanApp() {
                     scope.launch {
                         runCatching {
                             withContext(Dispatchers.IO) {
-                                PdfToolkit.watermarkPdf(
-                                    context = context,
-                                    uri = uri,
-                                    watermarkText = stampText,
-                                    outputTitle = "Watermarked_${System.currentTimeMillis() % 100000}",
-                                    exportsDir = repository.exportsDir
-                                )
+                                PdfToolkit.watermarkPdf(context, uri, stampText, "Watermarked_${System.currentTimeMillis() % 100000}", repository.exportsDir)
                             }
                         }.onSuccess { doc ->
                             documents = repository.saveDocument(doc)
                             isBusy = false
-                            snackbarHostState.showSnackbar(
-                                context.getString(
-                                    R.string.tool_success_generic,
-                                    doc.title,
-                                    PdfToolkit.formatFileSize(doc.fileSizeBytes)
-                                )
-                            )
+                            showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
                         }.onFailure { err ->
                             isBusy = false
-                            snackbarHostState.showSnackbar(
-                                context.getString(R.string.tool_error, err.localizedMessage ?: "Error")
-                            )
+                            showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
                         }
                     }
                 }) { Text(stringResource(R.string.apply)) }
             },
+            dismissButton = { TextButton(onClick = { showWatermarkDialog = false }) { Text(stringResource(R.string.cancel)) } }
+        )
+    }
+
+    if (showLockDialog && activeToolUri != null) {
+        var passwordText by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showLockDialog = false },
+            title = { Text(stringResource(R.string.lock_dialog_title)) },
+            text = {
+                OutlinedTextField(
+                    value = passwordText,
+                    onValueChange = { passwordText = it },
+                    label = { Text(stringResource(R.string.lock_password_label)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = passwordText.isNotBlank(),
+                    onClick = {
+                        val uri = activeToolUri ?: return@TextButton
+                        showLockDialog = false
+                        isBusy = true
+                        scope.launch {
+                            runCatching {
+                                withContext(Dispatchers.IO) {
+                                    AdvancedToolsEngine.lockPdfWithPassword(context, uri, passwordText, repository.exportsDir)
+                                }
+                            }.onSuccess { doc ->
+                                documents = repository.saveDocument(doc)
+                                isBusy = false
+                                showMsg(context.getString(R.string.lock_success, doc.title))
+                            }.onFailure { err ->
+                                isBusy = false
+                                showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
+                            }
+                        }
+                    }
+                ) { Text(stringResource(R.string.apply)) }
+            },
+            dismissButton = { TextButton(onClick = { showLockDialog = false }) { Text(stringResource(R.string.cancel)) } }
+        )
+    }
+
+    if (textResultDialogTitle != null) {
+        AlertDialog(
+            onDismissRequest = { textResultDialogTitle = null },
+            title = { Text(textResultDialogTitle!!) },
+            text = {
+                OutlinedTextField(
+                    value = textResultDialogBody,
+                    onValueChange = { textResultDialogBody = it },
+                    modifier = Modifier.fillMaxWidth().height(200.dp)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    clipboardManager.setText(AnnotatedString(textResultDialogBody))
+                    showMsg(context.getString(R.string.copied_to_clipboard))
+                    textResultDialogTitle = null
+                }) { Text(stringResource(R.string.copy_text)) }
+            },
             dismissButton = {
-                TextButton(onClick = { showWatermarkDialog = false }) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = { textResultDialogTitle = null }) { Text(stringResource(R.string.cancel)) }
             }
         )
     }

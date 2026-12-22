@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,11 +20,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FormatColorFill
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.Refresh
@@ -55,8 +60,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -72,6 +79,7 @@ import com.apexscan.pdf.data.FillMode
 import com.apexscan.pdf.data.FoldAxis
 import com.apexscan.pdf.data.QuadPoints
 import com.apexscan.pdf.data.ScannedPage
+import com.apexscan.pdf.data.WarpAxisItem
 import com.apexscan.pdf.data.WarpParams
 import com.apexscan.pdf.image.PaperFilterProcessor
 import com.apexscan.pdf.image.SurfaceWarpEngine
@@ -80,6 +88,7 @@ import com.apexscan.pdf.ui.theme.EmeraldAccent
 import com.apexscan.pdf.ui.theme.ObsidianNavy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -87,6 +96,15 @@ private enum class StudioTab { FREE_TRANSFORM, FOLD_WARP, PAPER_FILL }
 private enum class DragHandle {
     NONE, TL, TR, BR, BL, EDGE_TOP, EDGE_RIGHT, EDGE_BOTTOM, EDGE_LEFT
 }
+
+private val AxisPalette = listOf(
+    Color(0xFF06B6D4), // Cyan
+    Color(0xFFF59E0B), // Amber
+    Color(0xFFEC4899), // Pink
+    Color(0xFF8B5CF6), // Violet
+    Color(0xFF10B981), // Emerald
+    Color(0xFFFB7185)  // Rose
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,7 +115,8 @@ fun TransformWarpScreen(
 ) {
     var activeTab by remember { mutableStateOf(StudioTab.FREE_TRANSFORM) }
     var quad by remember { mutableStateOf(page.cropQuad) }
-    var warp by remember { mutableStateOf(page.warpParams) }
+    var axes by remember { mutableStateOf(page.warpParams.axes) }
+    var selectedAxisId by remember { mutableStateOf(page.warpParams.axes.firstOrNull()?.id) }
     var fillMode by remember { mutableStateOf(page.fillMode) }
     var fillPadding by remember { mutableStateOf(page.fillPadding) }
     var fillAspect by remember { mutableStateOf(page.fillAspect) }
@@ -107,6 +126,37 @@ fun TransformWarpScreen(
     var livePreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var activeHandle by remember { mutableStateOf(DragHandle.NONE) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+
+    val selectedAxis = axes.find { it.id == selectedAxisId } ?: axes.firstOrNull()
+
+    fun addAxis(orientation: FoldAxis) {
+        val defaultPos = when (axes.size % 3) {
+            0 -> 0.50f
+            1 -> 0.33f
+            else -> 0.67f
+        }
+        val newItem = WarpAxisItem(
+            axis = orientation,
+            position = defaultPos,
+            curvature = 0.0f,
+            influence = 0.25f
+        )
+        axes = axes + newItem
+        selectedAxisId = newItem.id
+    }
+
+    fun updateSelectedAxis(transform: (WarpAxisItem) -> WarpAxisItem) {
+        val id = selectedAxis?.id ?: return
+        axes = axes.map { if (it.id == id) transform(it) else it }
+    }
+
+    fun removeAxis(id: String) {
+        val next = axes.filterNot { it.id == id }
+        axes = next
+        if (selectedAxisId == id) {
+            selectedAxisId = next.firstOrNull()?.id
+        }
+    }
 
     LaunchedEffect(page.originalPath) {
         withContext(Dispatchers.Default) {
@@ -118,8 +168,7 @@ fun TransformWarpScreen(
         }
     }
 
-    // Recompute live processed preview when in Fold Warp or Paper Fill tab
-    LaunchedEffect(baseBitmap, activeTab, quad, warp, fillMode, fillPadding, fillAspect) {
+    LaunchedEffect(baseBitmap, activeTab, quad, axes, fillMode, fillPadding, fillAspect) {
         val src = baseBitmap ?: return@LaunchedEffect
         if (activeTab == StudioTab.FREE_TRANSFORM) {
             livePreviewBitmap = src
@@ -129,7 +178,7 @@ fun TransformWarpScreen(
             SurfaceWarpEngine.processGeometry(
                 source = src,
                 cropQuad = quad,
-                warpParams = warp,
+                warpParams = WarpParams(axes = axes),
                 fillMode = fillMode,
                 fillPadding = fillPadding,
                 fillAspect = fillAspect
@@ -163,7 +212,8 @@ fun TransformWarpScreen(
                 actions = {
                     IconButton(onClick = {
                         quad = QuadPoints.FULL
-                        warp = WarpParams()
+                        axes = emptyList()
+                        selectedAxisId = null
                         fillMode = FillMode.PAPER_COLOR
                         fillPadding = 0f
                         fillAspect = CanvasAspect.FIT
@@ -175,7 +225,7 @@ fun TransformWarpScreen(
                             onApply(
                                 page.copy(
                                     cropQuad = quad,
-                                    warpParams = warp,
+                                    warpParams = WarpParams(axes = axes),
                                     fillMode = fillMode,
                                     fillPadding = fillPadding,
                                     fillAspect = fillAspect
@@ -207,7 +257,7 @@ fun TransformWarpScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(16.dp)
+                    .padding(14.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color(0xFF0F172A))
                     .onSizeChanged { canvasSize = it },
@@ -224,7 +274,6 @@ fun TransformWarpScreen(
                     )
 
                     if (activeTab == StudioTab.FREE_TRANSFORM) {
-                        // Photoshop-style 8-handle Multi-Axis Free Transform Overlay
                         Canvas(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -233,9 +282,7 @@ fun TransformWarpScreen(
                                         onDragStart = { start ->
                                             val w = canvasSize.width.toFloat().coerceAtLeast(1f)
                                             val h = canvasSize.height.toFloat().coerceAtLeast(1f)
-                                            val nx = start.x / w
-                                            val ny = start.y / h
-                                            activeHandle = pickClosestHandle(nx, ny, quad)
+                                            activeHandle = pickClosestHandle(start.x / w, start.y / h, quad)
                                         },
                                         onDragEnd = { activeHandle = DragHandle.NONE },
                                         onDragCancel = { activeHandle = DragHandle.NONE },
@@ -243,9 +290,7 @@ fun TransformWarpScreen(
                                             change.consume()
                                             val w = canvasSize.width.toFloat().coerceAtLeast(1f)
                                             val h = canvasSize.height.toFloat().coerceAtLeast(1f)
-                                            val dx = dragAmount.x / w
-                                            val dy = dragAmount.y / h
-                                            quad = applyHandleDrag(quad, activeHandle, dx, dy)
+                                            quad = applyHandleDrag(quad, activeHandle, dragAmount.x / w, dragAmount.y / h)
                                         }
                                     )
                                 }
@@ -263,18 +308,12 @@ fun TransformWarpScreen(
                             drawPath(borderPath, color = EmeraldAccent.copy(alpha = 0.08f))
                             drawPath(borderPath, color = EmeraldAccent, style = Stroke(width = 4f))
 
-                            // Internal perspective 3x3 guide grid
                             for (i in 1..2) {
                                 val t = i / 3f
-                                val topP = lerpOffset(tl, tr, t)
-                                val botP = lerpOffset(bl, br, t)
-                                val leftP = lerpOffset(tl, bl, t)
-                                val rightP = lerpOffset(tr, br, t)
-                                drawLine(Color.White.copy(alpha = 0.45f), topP, botP, strokeWidth = 1.5f)
-                                drawLine(Color.White.copy(alpha = 0.45f), leftP, rightP, strokeWidth = 1.5f)
+                                drawLine(Color.White.copy(alpha = 0.45f), lerpOffset(tl, tr, t), lerpOffset(bl, br, t), strokeWidth = 1.5f)
+                                drawLine(Color.White.copy(alpha = 0.45f), lerpOffset(tl, bl, t), lerpOffset(tr, br, t), strokeWidth = 1.5f)
                             }
 
-                            // 4 Edge Midpoint Skew Handles (Cyan)
                             listOf(
                                 lerpOffset(tl, tr, 0.5f),
                                 lerpOffset(tr, br, 0.5f),
@@ -285,22 +324,74 @@ fun TransformWarpScreen(
                                 drawCircle(CyanGlow, radius = 10f, center = mid)
                             }
 
-                            // 4 Corner Perspective Handles (Emerald)
                             listOf(tl, tr, br, bl).forEach { corner ->
                                 drawCircle(Color(0xFF070E1B), radius = 18f, center = corner)
                                 drawCircle(EmeraldAccent, radius = 13f, center = corner)
                             }
                         }
-                    } else if (activeTab == StudioTab.FOLD_WARP && warp.axis != FoldAxis.NONE) {
-                        // Visual Crease Axis Line Overlay
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val crease = warp.creasePosition.coerceIn(0.2f, 0.8f)
-                            if (warp.axis == FoldAxis.VERTICAL) {
-                                val x = crease * size.width
-                                drawLine(CyanGlow.copy(alpha = 0.85f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 4f)
-                            } else {
-                                val y = crease * size.height
-                                drawLine(CyanGlow.copy(alpha = 0.85f), Offset(0f, y), Offset(size.width, y), strokeWidth = 4f)
+                    } else if (activeTab == StudioTab.FOLD_WARP && axes.isNotEmpty()) {
+                        // Interactive Multi-Axis Crease Lines with shaded Gaussian influence band
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .pointerInput(canvasSize, axes.size) {
+                                    detectDragGestures(
+                                        onDragStart = { start ->
+                                            val w = canvasSize.width.toFloat().coerceAtLeast(1f)
+                                            val h = canvasSize.height.toFloat().coerceAtLeast(1f)
+                                            val nx = start.x / w
+                                            val ny = start.y / h
+                                            val closest = axes.minByOrNull { item ->
+                                                if (item.axis == FoldAxis.VERTICAL) abs(nx - item.position)
+                                                else abs(ny - item.position)
+                                            }
+                                            if (closest != null) selectedAxisId = closest.id
+                                        },
+                                        onDrag = { change, drag ->
+                                            change.consume()
+                                            val cur = axes.find { it.id == selectedAxisId } ?: return@detectDragGestures
+                                            val w = canvasSize.width.toFloat().coerceAtLeast(1f)
+                                            val h = canvasSize.height.toFloat().coerceAtLeast(1f)
+                                            val delta = if (cur.axis == FoldAxis.VERTICAL) drag.x / w else drag.y / h
+                                            axes = axes.map {
+                                                if (it.id == cur.id) it.copy(position = (it.position + delta).coerceIn(0.08f, 0.92f))
+                                                else it
+                                            }
+                                        }
+                                    )
+                                }
+                        ) {
+                            val dash = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
+                            axes.forEachIndexed { i, item ->
+                                val color = AxisPalette[i % AxisPalette.size]
+                                val isSelected = item.id == selectedAxis?.id
+                                val alpha = if (isSelected) 0.95f else 0.55f
+                                val stroke = if (isSelected) 5f else 3f
+                                val effect = if (isSelected) null else dash
+
+                                if (item.axis == FoldAxis.VERTICAL) {
+                                    val x = item.position * size.width
+                                    if (isSelected) {
+                                        val bandW = item.influence * size.width * 2f
+                                        drawRect(
+                                            color = color.copy(alpha = 0.14f),
+                                            topLeft = Offset((x - bandW / 2f).coerceAtLeast(0f), 0f),
+                                            size = Size(bandW, size.height)
+                                        )
+                                    }
+                                    drawLine(color.copy(alpha = alpha), Offset(x, 0f), Offset(x, size.height), strokeWidth = stroke, pathEffect = effect)
+                                } else if (item.axis == FoldAxis.HORIZONTAL) {
+                                    val y = item.position * size.height
+                                    if (isSelected) {
+                                        val bandH = item.influence * size.height * 2f
+                                        drawRect(
+                                            color = color.copy(alpha = 0.14f),
+                                            topLeft = Offset(0f, (y - bandH / 2f).coerceAtLeast(0f)),
+                                            size = Size(size.width, bandH)
+                                        )
+                                    }
+                                    drawLine(color.copy(alpha = alpha), Offset(0f, y), Offset(size.width, y), strokeWidth = stroke, pathEffect = effect)
+                                }
                             }
                         }
                     }
@@ -314,8 +405,7 @@ fun TransformWarpScreen(
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                    // 3 Studio Mode Tabs
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -343,7 +433,7 @@ fun TransformWarpScreen(
                         )
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(10.dp))
 
                     when (activeTab) {
                         StudioTab.FREE_TRANSFORM -> {
@@ -355,54 +445,115 @@ fun TransformWarpScreen(
                         }
 
                         StudioTab.FOLD_WARP -> {
+                            // Add Vertical / Horizontal axis buttons
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                FoldAxis.entries.forEach { axis ->
-                                    FilterChip(
-                                        selected = warp.axis == axis,
-                                        onClick = { warp = warp.copy(axis = axis) },
-                                        label = { Text(stringResource(axis.labelRes)) },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = EmeraldAccent.copy(alpha = 0.25f),
-                                            selectedLabelColor = EmeraldAccent,
-                                            labelColor = Color.White.copy(alpha = 0.8f)
+                                FilterChip(
+                                    selected = false,
+                                    onClick = { addAxis(FoldAxis.VERTICAL) },
+                                    leadingIcon = { Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = CyanGlow) },
+                                    label = { Text(stringResource(R.string.add_vertical_axis), color = Color.White) }
+                                )
+                                FilterChip(
+                                    selected = false,
+                                    onClick = { addAxis(FoldAxis.HORIZONTAL) },
+                                    leadingIcon = { Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = EmeraldAccent) },
+                                    label = { Text(stringResource(R.string.add_horizontal_axis), color = Color.White) }
+                                )
+                            }
+
+                            if (axes.isEmpty()) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = stringResource(R.string.hint_multi_axis_empty),
+                                    color = Color.White.copy(alpha = 0.72f),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            } else {
+                                // Axis chip selector
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    contentPadding = PaddingValues(vertical = 4.dp)
+                                ) {
+                                    itemsIndexed(axes, key = { _, it -> it.id }) { index, item ->
+                                        val color = AxisPalette[index % AxisPalette.size]
+                                        val isSel = item.id == selectedAxis?.id
+                                        val orientTag = if (item.axis == FoldAxis.VERTICAL) "V" else "H"
+                                        FilterChip(
+                                            selected = isSel,
+                                            onClick = { selectedAxisId = item.id },
+                                            label = {
+                                                Text(
+                                                    text = stringResource(R.string.axis_chip_label, index + 1, orientTag),
+                                                    color = if (isSel) color else Color.White.copy(alpha = 0.85f),
+                                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal
+                                                )
+                                            },
+                                            trailingIcon = {
+                                                Icon(
+                                                    Icons.Rounded.Close,
+                                                    contentDescription = stringResource(R.string.delete_axis),
+                                                    tint = color,
+                                                    modifier = Modifier
+                                                        .size(16.dp)
+                                                        .clickable { removeAxis(item.id) }
+                                                )
+                                            },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = color.copy(alpha = 0.18f)
+                                            )
                                         )
+                                    }
+                                }
+
+                                // Controls for the currently selected axis
+                                selectedAxis?.let { cur ->
+                                    Text(
+                                        text = stringResource(R.string.warp_curvature_label, (cur.curvature * 100).roundToInt()),
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelSmall
                                     )
+                                    Slider(
+                                        value = cur.curvature,
+                                        onValueChange = { v -> updateSelectedAxis { it.copy(curvature = v) } },
+                                        valueRange = -1f..1f,
+                                        colors = SliderDefaults.colors(thumbColor = EmeraldAccent, activeTrackColor = EmeraldAccent)
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.warp_crease_label, (cur.position * 100).roundToInt()),
+                                                color = Color.White.copy(alpha = 0.9f),
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                            Slider(
+                                                value = cur.position,
+                                                onValueChange = { v -> updateSelectedAxis { it.copy(position = v) } },
+                                                valueRange = 0.08f..0.92f,
+                                                colors = SliderDefaults.colors(thumbColor = CyanGlow, activeTrackColor = CyanGlow)
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.warp_influence_label, (cur.influence * 100).roundToInt()),
+                                                color = Color.White.copy(alpha = 0.9f),
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                            Slider(
+                                                value = cur.influence,
+                                                onValueChange = { v -> updateSelectedAxis { it.copy(influence = v) } },
+                                                valueRange = 0.10f..0.60f,
+                                                colors = SliderDefaults.colors(thumbColor = Color(0xFFF59E0B), activeTrackColor = Color(0xFFF59E0B))
+                                            )
+                                        }
+                                    }
                                 }
                             }
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = stringResource(R.string.warp_curvature_label, (warp.curvature * 100).roundToInt()),
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                            Slider(
-                                value = warp.curvature,
-                                onValueChange = { warp = warp.copy(curvature = it) },
-                                valueRange = -1f..1f,
-                                enabled = warp.axis != FoldAxis.NONE,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = EmeraldAccent,
-                                    activeTrackColor = EmeraldAccent
-                                )
-                            )
-                            Text(
-                                text = stringResource(R.string.warp_crease_label, (warp.creasePosition * 100).roundToInt()),
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                            Slider(
-                                value = warp.creasePosition,
-                                onValueChange = { warp = warp.copy(creasePosition = it) },
-                                valueRange = 0.2f..0.8f,
-                                enabled = warp.axis != FoldAxis.NONE,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = CyanGlow,
-                                    activeTrackColor = CyanGlow
-                                )
-                            )
                         }
 
                         StudioTab.PAPER_FILL -> {
@@ -424,7 +575,6 @@ fun TransformWarpScreen(
                                     )
                                 }
                                 Spacer(Modifier.weight(1f))
-                                // Live sampled paper color swatch
                                 Box(
                                     modifier = Modifier
                                         .size(28.dp)
@@ -443,10 +593,7 @@ fun TransformWarpScreen(
                                 value = fillPadding,
                                 onValueChange = { fillPadding = it },
                                 valueRange = 0f..0.18f,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = EmeraldAccent,
-                                    activeTrackColor = EmeraldAccent
-                                )
+                                colors = SliderDefaults.colors(thumbColor = EmeraldAccent, activeTrackColor = EmeraldAccent)
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -467,7 +614,7 @@ fun TransformWarpScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                 }
             }
         }
