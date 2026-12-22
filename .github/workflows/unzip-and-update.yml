@@ -1,0 +1,64 @@
+name: Unzip and Update Project
+
+on:
+  push:
+    paths:
+      - 'ApexScan-PDF-Android.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unzip-update:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository (SHA-256 compatible)
+        run: |
+          git clone --depth=1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
+
+      - name: Extract ApexScan-PDF-Android.zip and update files
+        run: |
+          if [ ! -f "ApexScan-PDF-Android.zip" ]; then
+            echo "Không tìm thấy ApexScan-PDF-Android.zip ở thư mục gốc."
+            exit 0
+          fi
+
+          rm -rf /tmp/extracted
+          unzip -o "ApexScan-PDF-Android.zip" -d /tmp/extracted
+
+          if [ -d "/tmp/extracted/ApexScan-PDF" ]; then
+            SRC="/tmp/extracted/ApexScan-PDF"
+          else
+            SRC="/tmp/extracted"
+          fi
+
+          # Cập nhật toàn bộ mã nguồn & tài nguyên (bỏ qua .github để tránh lỗi quyền workflow của GITHUB_TOKEN)
+          for item in "$SRC"/*; do
+            name="$(basename "$item")"
+            if [ "$name" = ".github" ]; then
+              continue
+            fi
+            rm -rf "$name"
+            cp -rf "$item" .
+          done
+
+          if [ -f "$SRC/.gitignore" ]; then
+            cp -f "$SRC/.gitignore" .gitignore
+          fi
+
+          # Xóa file zip sau khi giải nén xong
+          rm -f "ApexScan-PDF-Android.zip"
+
+      - name: Commit and push updated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Không có thay đổi nào cần cập nhật."
+          else
+            git commit -m "Update project files from ApexScan-PDF-Android.zip"
+            git push
+          fi
