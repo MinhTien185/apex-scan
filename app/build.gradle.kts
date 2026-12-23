@@ -26,14 +26,18 @@ kotlin {
 
 android {
     namespace = "com.apexscan.pdf"
-    compileSdk = 35
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.apexscan.pdf"
         minSdk = 24
         targetSdk = 35
-        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull()) ?: 26
-        versionName = System.getenv("APP_VERSION_NAME") ?: "3.5.4"
+        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull()) ?: 27
+        versionName = System.getenv("APP_VERSION_NAME") ?: "3.5.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("en", "vi")
