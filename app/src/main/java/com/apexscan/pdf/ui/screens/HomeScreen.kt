@@ -984,3 +984,21 @@ private fun DocumentGlassCard(
         }
     }
 }
+
+@Composable
+private fun GlassCard(
+    isDark: Boolean,
+    accent: Color,
+    borderColor: Color,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = liquidGlassFill(isDark),
+        border = BorderStroke(1.dp, borderColor),
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp), content = content)
+    }
+}

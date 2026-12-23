@@ -41,7 +41,7 @@ object PdfExporter {
         val safeTitle = title
             .trim()
             .ifBlank { "ApexScan_${System.currentTimeMillis()}" }
-            .replace(Regex("[\\/:*?"<>|]"), "_")
+            .replace(Regex("""[\/:*?"<>|]"""), "_")
 
         val outFile = File(exportsDir.apply { mkdirs() }, "${safeTitle}_${System.currentTimeMillis()}.pdf")
         val pdfDocument = PdfDocument()

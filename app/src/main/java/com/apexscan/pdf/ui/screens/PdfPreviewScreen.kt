@@ -368,7 +368,7 @@ fun PdfPreviewScreen(
                     }
                     item {
                         QuickLookAction(Icons.Rounded.BrandingWatermark, stringResource(R.string.tool_logo_short), accent) {
-                            onQuickEdit(PdfToolType.LOGO_WATERMARK, pdfUri)
+                            onQuickEdit(PdfToolType.ADD_LOGO_WATERMARK, pdfUri)
                         }
                     }
                     item {
