@@ -182,15 +182,51 @@
     <string name="logo_opacity_label">Opacity: %1$d%%</string>
     <string name="logo_size_label">Size: %1$d%%</string>
     <string name="whats_new_title">What\'s New?</string>
-    <string name="whats_new_body">v2.1.0:
-• Dynamic Home Screen launcher icons (Emerald, Cyan, Violet, Gold) via Android activity-alias.
-• Crisp directional tab slide transition with refined sliding pill indicator (zero overlap).
-• Real Excel (.xlsx) export with ML Kit OCR layout-aware row/column clustering.
-• Upgraded real Word (.docx) export with headings, spacing and page breaks.
-
-v2.0.0:
-• Fixed camera crash, iOS sliding pill, PDF Preview, About &amp; Settings, Theme/Accent customizer.</string>
+    <string name="whats_new_body">v3.1.0:
+• 8 selectable Home Screen launcher icons: Default, Dark, Liquid Light/Dark, Lunar New Year, New Year, Noel &amp; Halloween.
+• Cinematic startup animation: 3D phone scan, camera flash burst, classic logo reveal &amp; zoom into app.
+• Upgraded Signature Studio: Upload photo &amp; auto-remove background, save reusable signatures &amp; pick PDF placement.</string>
     <string name="guide_title">User Guide (HDSD)</string>
     <string name="guide_body">1. Camera Scan: Tap the glowing camera orb. Toggle Auto/Manual capture at the top. Auto captures automatically when the document is steady inside the green frame.\n2. Multi-Axis Warp &amp; Fold Flattening: In Review, tap Tune. Drag 4 green corners or 4 cyan edge midpoints for Photoshop-style skew. Switch to Fold Warp to add multiple vertical/horizontal Gaussian crease axes.\n3. Colored Paper &amp; Smart Fill: Use Colored Paper filter for pastel/yellow/blue paper, and Paper Fill to pad missing borders using the real sampled paper tone.\n4. PDF Preview &amp; Quick Edit: Tap any saved PDF on the Home tab to preview every page and apply Split, Compress, Logo Watermark, Remove Stamp, Sign, Lock AES-128, or Print directly.</string>
     <string name="logo_launcher_updated">Home screen icon updated! It may take 1–2s for your launcher to refresh.</string>
+    <string name="auto_capture_title">Auto-Capture Timer</string>
+    <string name="auto_capture_desc">Hold document steady for this duration before auto shutter fires.</string>
+    <string name="pdf_defaults_title">PDF Export Customization</string>
+    <string name="pdf_size_label">Page size</string>
+    <string name="pdf_size_a4">A4</string>
+    <string name="pdf_size_letter">Letter</string>
+    <string name="pdf_size_fit">Fit Image</string>
+    <string name="pdf_margin_label">Page margin</string>
+    <string name="pdf_margin_none">Borderless</string>
+    <string name="pdf_margin_medium">Medium</string>
+    <string name="pdf_margin_wide">Wide</string>
+    <string name="pdf_quality_label">Export quality</string>
+    <string name="pdf_quality_high">High</string>
+    <string name="pdf_quality_balanced">Balanced</string>
+    <string name="pdf_quality_compact">Compact</string>
+    <string name="pdf_page_numbers">Show page numbers (1 / N)</string>
+    <string name="sign_stroke_width">Stroke</string>
+    <string name="sign_canvas_placeholder">Sign smoothly with your finger here</string>
+    <string name="tool_sign_short">Sign</string>
+    <string name="tool_logo_short">Logo</string>
+    <string name="tool_stamp_short">De-stamp</string>
+    <string name="tool_print">Print</string>
+    <string name="action_continue">Apply Signature</string>
+    <string name="logo_default_light">Default</string>
+    <string name="logo_default_dark">Default Dark</string>
+    <string name="logo_liquid_light">Liquid Light</string>
+    <string name="logo_liquid_dark">Liquid Dark</string>
+    <string name="logo_lunar">Lunar New Year</string>
+    <string name="logo_newyear">New Year</string>
+    <string name="logo_noel">Noel</string>
+    <string name="logo_halloween">Halloween</string>
+    <string name="sign_upload_btn">Photo</string>
+    <string name="sign_save_btn">Save</string>
+    <string name="sign_bg_threshold">Remove background threshold</string>
+    <string name="sig_pos_br">Bottom Right</string>
+    <string name="sig_pos_bc">Bottom Center</string>
+    <string name="sig_pos_bl">Bottom Left</string>
+    <string name="sig_pos_center">Center</string>
+    <string name="sig_pos_tr">Top Right</string>
+    <string name="action_clear">Clear</string>
 </resources>

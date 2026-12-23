@@ -34,10 +34,14 @@ enum class LogoStyle(
     @DrawableRes val drawableRes: Int,
     val aliasClassName: String
 ) {
-    EMERALD_GLASS(R.string.logo_emerald, R.drawable.apexscan_logo, "com.apexscan.pdf.MainActivityDefault"),
-    OCEAN_CYAN(R.string.logo_cyan, R.drawable.apexscan_logo_cyan, "com.apexscan.pdf.MainActivityCyan"),
-    ROYAL_VIOLET(R.string.logo_violet, R.drawable.apexscan_logo_violet, "com.apexscan.pdf.MainActivityViolet"),
-    SOLAR_GOLD(R.string.logo_gold, R.drawable.apexscan_logo_gold, "com.apexscan.pdf.MainActivityGold")
+    DEFAULT_LIGHT(R.string.logo_default_light, R.drawable.apexscan_logo, "com.apexscan.pdf.MainActivityDefault"),
+    DEFAULT_DARK(R.string.logo_default_dark, R.drawable.apexscan_logo_dark, "com.apexscan.pdf.MainActivityDefaultDark"),
+    LIQUID_LIGHT(R.string.logo_liquid_light, R.drawable.apexscan_logo_liquid_lt, "com.apexscan.pdf.MainActivityLiquidLight"),
+    LIQUID_DARK(R.string.logo_liquid_dark, R.drawable.apexscan_logo_liquid_dk, "com.apexscan.pdf.MainActivityLiquidDark"),
+    LUNAR_NEW_YEAR(R.string.logo_lunar, R.drawable.apexscan_logo_lunar, "com.apexscan.pdf.MainActivityLunar"),
+    NEW_YEAR(R.string.logo_newyear, R.drawable.apexscan_logo_newyear, "com.apexscan.pdf.MainActivityNewYear"),
+    NOEL(R.string.logo_noel, R.drawable.apexscan_logo_noel, "com.apexscan.pdf.MainActivityNoel"),
+    HALLOWEEN(R.string.logo_halloween, R.drawable.apexscan_logo_halloween, "com.apexscan.pdf.MainActivityHalloween")
 }
 
 object LauncherIconSwitcher {
@@ -69,10 +73,41 @@ enum class LogoPlacement(@StringRes val labelRes: Int) {
     HEADER(R.string.logo_pos_header)
 }
 
+enum class SignaturePlacement(@StringRes val labelRes: Int, val xFrac: Float, val yFrac: Float) {
+    BOTTOM_RIGHT(R.string.sig_pos_br, 0.66f, 0.80f),
+    BOTTOM_CENTER(R.string.sig_pos_bc, 0.36f, 0.80f),
+    BOTTOM_LEFT(R.string.sig_pos_bl, 0.06f, 0.80f),
+    CENTER(R.string.sig_pos_center, 0.36f, 0.44f),
+    TOP_RIGHT(R.string.sig_pos_tr, 0.66f, 0.08f)
+}
+
+enum class PdfPageSize(@StringRes val labelRes: Int) {
+    A4(R.string.pdf_size_a4),
+    LETTER(R.string.pdf_size_letter),
+    FIT_IMAGE(R.string.pdf_size_fit)
+}
+
+enum class PdfMarginMode(@StringRes val labelRes: Int, val marginPt: Float) {
+    NONE(R.string.pdf_margin_none, 0f),
+    MEDIUM(R.string.pdf_margin_medium, 18f),
+    WIDE(R.string.pdf_margin_wide, 36f)
+}
+
+enum class PdfQuality(@StringRes val labelRes: Int, val maxDimPx: Int) {
+    HIGH(R.string.pdf_quality_high, 2400),
+    BALANCED(R.string.pdf_quality_balanced, 1800),
+    COMPACT(R.string.pdf_quality_compact, 1280)
+}
+
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accentPalette: AccentPalette = AccentPalette.EMERALD,
-    val logoStyle: LogoStyle = LogoStyle.EMERALD_GLASS,
+    val logoStyle: LogoStyle = LogoStyle.DEFAULT_LIGHT,
+    val autoCaptureDelayMs: Long = 2000L,
+    val pdfPageSize: PdfPageSize = PdfPageSize.A4,
+    val pdfMarginMode: PdfMarginMode = PdfMarginMode.MEDIUM,
+    val pdfQuality: PdfQuality = PdfQuality.BALANCED,
+    val pdfShowPageNumbers: Boolean = true,
     val quickTools: List<PdfToolType> = listOf(
         PdfToolType.OCR_EXTRACT,
         PdfToolType.MERGE,
@@ -89,7 +124,12 @@ class AppSettingsStore(context: Context) {
     fun load(): AppSettings {
         val theme = runCatching { ThemeMode.valueOf(prefs.getString("theme_mode", ThemeMode.SYSTEM.name)!!) }.getOrDefault(ThemeMode.SYSTEM)
         val accent = runCatching { AccentPalette.valueOf(prefs.getString("accent", AccentPalette.EMERALD.name)!!) }.getOrDefault(AccentPalette.EMERALD)
-        val logo = runCatching { LogoStyle.valueOf(prefs.getString("logo_style", LogoStyle.EMERALD_GLASS.name)!!) }.getOrDefault(LogoStyle.EMERALD_GLASS)
+        val logo = runCatching { LogoStyle.valueOf(prefs.getString("logo_style", LogoStyle.DEFAULT_LIGHT.name)!!) }.getOrDefault(LogoStyle.DEFAULT_LIGHT)
+        val autoDelay = prefs.getLong("auto_capture_delay_ms", 2000L).coerceIn(1000L, 5000L)
+        val pageSize = runCatching { PdfPageSize.valueOf(prefs.getString("pdf_page_size", PdfPageSize.A4.name)!!) }.getOrDefault(PdfPageSize.A4)
+        val margin = runCatching { PdfMarginMode.valueOf(prefs.getString("pdf_margin", PdfMarginMode.MEDIUM.name)!!) }.getOrDefault(PdfMarginMode.MEDIUM)
+        val quality = runCatching { PdfQuality.valueOf(prefs.getString("pdf_quality", PdfQuality.BALANCED.name)!!) }.getOrDefault(PdfQuality.BALANCED)
+        val showNums = prefs.getBoolean("pdf_show_page_nums", true)
         val savedQuick = prefs.getString("quick_tools", null)
         val quickList = if (savedQuick.isNullOrBlank()) {
             AppSettings().quickTools
@@ -98,7 +138,7 @@ class AppSettingsStore(context: Context) {
                 runCatching { PdfToolType.valueOf(name) }.getOrNull()
             }.ifEmpty { AppSettings().quickTools }
         }
-        return AppSettings(theme, accent, logo, quickList)
+        return AppSettings(theme, accent, logo, autoDelay, pageSize, margin, quality, showNums, quickList)
     }
 
     fun save(settings: AppSettings) {
@@ -106,6 +146,11 @@ class AppSettingsStore(context: Context) {
             .putString("theme_mode", settings.themeMode.name)
             .putString("accent", settings.accentPalette.name)
             .putString("logo_style", settings.logoStyle.name)
+            .putLong("auto_capture_delay_ms", settings.autoCaptureDelayMs)
+            .putString("pdf_page_size", settings.pdfPageSize.name)
+            .putString("pdf_margin", settings.pdfMarginMode.name)
+            .putString("pdf_quality", settings.pdfQuality.name)
+            .putBoolean("pdf_show_page_nums", settings.pdfShowPageNumbers)
             .putString("quick_tools", settings.quickTools.joinToString(",") { it.name })
             .apply()
     }

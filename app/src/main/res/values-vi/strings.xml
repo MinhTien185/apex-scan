@@ -182,15 +182,51 @@
     <string name="logo_opacity_label">Độ mờ: %1$d%%</string>
     <string name="logo_size_label">Kích thước: %1$d%%</string>
     <string name="whats_new_title">Có gì mới? (What\'s New?)</string>
-    <string name="whats_new_body">v2.1.0:
-• Đổi thật icon ứng dụng ngoài màn hình chính (Ngọc, Cyan, Tím, Vàng) bằng activity-alias.
-• Hiệu ứng chuyển tab trượt ngang sắc nét kèm viên thuốc trượt mượt (hết chồng chữ).
-• Xuất Excel (.xlsx) thật có OCR tự tách dòng/cột theo tọa độ bảng.
-• Nâng cấp xuất Word (.docx) thật có tiêu đề, giãn dòng và ngắt trang.
-
-v2.0.0:
-• Sửa crash camera, thanh đáy giọt nước, Xem trước PDF, tab Cài đặt/HDSD, màu nhấn &amp; Sáng/Tối.</string>
+    <string name="whats_new_body">v3.1.0:
+• 8 kiểu icon ứng dụng đổi thật ngoài màn hình chính: Mặc định, Mặc định tối, Liquid Glass Light/Dark, Tết, New Year, Noel &amp; Halloween.
+• Animation khởi động mới: điện thoại quét tia laser, nháy đèn flash, chuyển cảnh logo cổ điển &amp; zoom thẳng vào app.
+• Nâng cấp Ký tên: tải ảnh chữ ký tự xóa nền, lưu chữ ký tái sử dụng &amp; chọn vị trí chèn.</string>
     <string name="guide_title">Hướng dẫn sử dụng (HDSD)</string>
     <string name="guide_body">1. Quét Camera: Nhấn nút Camera phát sáng góc dưới phải. Chọn Tự chụp hoặc Thủ công. Khi để Tự chụp, app tự nhận diện viền và chụp khi giữ yên máy.\n2. Biến dạng đa trục &amp; Trang gập: Tại màn hình Xem lại, nhấn biểu tượng thanh trượt (Tune). Kéo 4 góc xanh lá / 4 điểm giữa xanh ngọc để chỉnh phối cảnh; sang tab Trang gập để thêm nhiều trục dọc/ngang làm phẳng nếp gấp.\n3. Giấy màu &amp; Lấp nền: Chọn bộ lọc Giấy màu cho giấy vàng/hồng/xanh để không bị bạc màu nền; bật Lấp nền trang để tự bù viền theo màu giấy thật.\n4. Xem trước &amp; Sửa nhanh PDF: Chạm trực tiếp vào file PDF bất kỳ ở tab Tài liệu để xem từng trang và chạy nhanh Tách, Nén, Chèn Logo, Xóa dấu, Ký tên, Khóa AES-128 hoặc In ngay.</string>
     <string name="logo_launcher_updated">Đã đổi icon ngoài màn hình chính! Có thể mất 1–2 giây để launcher làm mới.</string>
+    <string name="auto_capture_title">Thời gian tự động chụp</string>
+    <string name="auto_capture_desc">Giữ yên tài liệu trong khoảng thời gian này để máy tự chụp.</string>
+    <string name="pdf_defaults_title">Tùy biến xuất PDF</string>
+    <string name="pdf_size_label">Khổ giấy</string>
+    <string name="pdf_size_a4">A4</string>
+    <string name="pdf_size_letter">Letter</string>
+    <string name="pdf_size_fit">Vừa ảnh</string>
+    <string name="pdf_margin_label">Lề trang</string>
+    <string name="pdf_margin_none">Không lề</string>
+    <string name="pdf_margin_medium">Vừa</string>
+    <string name="pdf_margin_wide">Rộng</string>
+    <string name="pdf_quality_label">Chất lượng ảnh</string>
+    <string name="pdf_quality_high">Cao</string>
+    <string name="pdf_quality_balanced">Cân bằng</string>
+    <string name="pdf_quality_compact">Nhẹ</string>
+    <string name="pdf_page_numbers">Hiện số trang ở chân trang (1 / N)</string>
+    <string name="sign_stroke_width">Độ dày nét</string>
+    <string name="sign_canvas_placeholder">Ký tay mượt mà tại đây</string>
+    <string name="tool_sign_short">Ký</string>
+    <string name="tool_logo_short">Logo</string>
+    <string name="tool_stamp_short">Xóa dấu</string>
+    <string name="tool_print">In</string>
+    <string name="action_continue">Xác nhận chữ ký</string>
+    <string name="logo_default_light">Mặc định</string>
+    <string name="logo_default_dark">Mặc định tối</string>
+    <string name="logo_liquid_light">Liquid Light</string>
+    <string name="logo_liquid_dark">Liquid Dark</string>
+    <string name="logo_lunar">Tết Nguyên Đán</string>
+    <string name="logo_newyear">Năm mới</string>
+    <string name="logo_noel">Noel</string>
+    <string name="logo_halloween">Halloween</string>
+    <string name="sign_upload_btn">Tải ảnh</string>
+    <string name="sign_save_btn">Lưu</string>
+    <string name="sign_bg_threshold">Ngưỡng xóa nền ảnh chữ ký</string>
+    <string name="sig_pos_br">Dưới phải</string>
+    <string name="sig_pos_bc">Dưới giữa</string>
+    <string name="sig_pos_bl">Dưới trái</string>
+    <string name="sig_pos_center">Giữa trang</string>
+    <string name="sig_pos_tr">Trên phải</string>
+    <string name="action_clear">Xóa</string>
 </resources>

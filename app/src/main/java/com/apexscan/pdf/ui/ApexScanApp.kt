@@ -447,6 +447,7 @@ fun ApexScanApp(
 
                 AppScreen.Camera -> CameraScanScreen(
                     capturedCount = sessionPages.size,
+                    autoCaptureDelayMs = settings.autoCaptureDelayMs,
                     pagesDir = repository.pagesDir,
                     onBack = { currentScreen = AppScreen.Home },
                     onImageCaptured = { file, quad ->
@@ -484,7 +485,16 @@ fun ApexScanApp(
                         scope.launch {
                             runCatching {
                                 withContext(Dispatchers.IO) {
-                                    PdfExporter.exportToPdf(sessionPages.toList(), docTitle, repository.exportsDir, context.cacheDir)
+                                    PdfExporter.exportToPdf(
+                                        pages = sessionPages.toList(),
+                                        title = docTitle,
+                                        exportsDir = repository.exportsDir,
+                                        tempDir = context.cacheDir,
+                                        pageSize = settings.pdfPageSize,
+                                        marginMode = settings.pdfMarginMode,
+                                        quality = settings.pdfQuality,
+                                        showPageNumbers = settings.pdfShowPageNumbers
+                                    )
                                 }
                             }.onSuccess { doc ->
                                 documents = repository.saveDocument(doc)

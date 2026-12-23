@@ -449,7 +449,9 @@ object PdfExtendedToolkit {
         context: Context,
         pdfUri: Uri,
         signatureBitmap: Bitmap,
-        exportsDir: File
+        exportsDir: File,
+        placement: com.apexscan.pdf.data.SignaturePlacement = com.apexscan.pdf.data.SignaturePlacement.BOTTOM_RIGHT,
+        widthFraction: Float = 0.28f
     ): ScanDocument {
         val temp = copyUriToTemp(context, pdfUri, ".pdf") ?: error("Cannot read PDF.")
         val outFile = buildOutFile(exportsDir, "Signed")
@@ -474,14 +476,11 @@ object PdfExtendedToolkit {
                             bmp.recycle()
 
                             if (i == totalPages - 1) {
-                                val sigW = pdfW * 0.28f
+                                val sigW = pdfW * widthFraction.coerceIn(0.14f, 0.50f)
                                 val sigH = sigW * (signatureBitmap.height.toFloat() / signatureBitmap.width.toFloat().coerceAtLeast(1f))
-                                val dst = RectF(
-                                    pdfW - sigW - 36f,
-                                    pdfH - sigH - 42f,
-                                    pdfW - 36f,
-                                    pdfH - 42f
-                                )
+                                val left = (pdfW * placement.xFrac).coerceIn(16f, (pdfW - sigW - 16f).coerceAtLeast(16f))
+                                val top = (pdfH * placement.yFrac).coerceIn(16f, (pdfH - sigH - 16f).coerceAtLeast(16f))
+                                val dst = RectF(left, top, left + sigW, top + sigH)
                                 newPage.canvas.drawBitmap(
                                     signatureBitmap,
                                     null,

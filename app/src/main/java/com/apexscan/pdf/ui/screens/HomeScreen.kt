@@ -42,6 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Article
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Badge
@@ -112,6 +113,11 @@ import com.apexscan.pdf.R
 import com.apexscan.pdf.data.AccentPalette
 import com.apexscan.pdf.data.AppSettings
 import com.apexscan.pdf.data.LogoStyle
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Switch
+import com.apexscan.pdf.data.PdfQuality
+import com.apexscan.pdf.data.PdfPageSize
+import com.apexscan.pdf.data.PdfMarginMode
 import com.apexscan.pdf.data.PdfToolType
 import com.apexscan.pdf.data.ScanDocument
 import com.apexscan.pdf.data.ThemeMode
@@ -621,6 +627,109 @@ private fun AboutSettingsTab(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // Auto-Capture Timer Customizer
+        item {
+            GlassCard(isDark, accent, borderColor) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Timer, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.auto_capture_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(R.string.auto_capture_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1000L to "1s", 1500L to "1.5s", 2000L to "2s", 3000L to "3s", 4000L to "4s").forEach { (ms, label) ->
+                        val selected = settings.autoCaptureDelayMs == ms
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (selected) accent.copy(alpha = 0.22f) else Color.Transparent,
+                            border = BorderStroke(1.dp, if (selected) accent else borderColor),
+                            modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable {
+                                onUpdateSettings(settings.copy(autoCaptureDelayMs = ms))
+                            }
+                        ) {
+                            Text(label, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                        }
+                    }
+                }
+            }
+        }
+
+        // PDF Export Customization Defaults
+        item {
+            GlassCard(isDark, accent, borderColor) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Tune, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.pdf_defaults_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(stringResource(R.string.pdf_size_label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PdfPageSize.entries.forEach { size ->
+                        val selected = settings.pdfPageSize == size
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (selected) accent.copy(alpha = 0.22f) else Color.Transparent,
+                            border = BorderStroke(1.dp, if (selected) accent else borderColor),
+                            modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable {
+                                onUpdateSettings(settings.copy(pdfPageSize = size))
+                            }
+                        ) {
+                            Text(stringResource(size.labelRes), modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(stringResource(R.string.pdf_margin_label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PdfMarginMode.entries.forEach { m ->
+                        val selected = settings.pdfMarginMode == m
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (selected) accent.copy(alpha = 0.22f) else Color.Transparent,
+                            border = BorderStroke(1.dp, if (selected) accent else borderColor),
+                            modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable {
+                                onUpdateSettings(settings.copy(pdfMarginMode = m))
+                            }
+                        ) {
+                            Text(stringResource(m.labelRes), modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(stringResource(R.string.pdf_quality_label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PdfQuality.entries.forEach { q ->
+                        val selected = settings.pdfQuality == q
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (selected) accent.copy(alpha = 0.22f) else Color.Transparent,
+                            border = BorderStroke(1.dp, if (selected) accent else borderColor),
+                            modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable {
+                                onUpdateSettings(settings.copy(pdfQuality = q))
+                            }
+                        ) {
+                            Text(stringResource(q.labelRes), modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(stringResource(R.string.pdf_page_numbers), style = MaterialTheme.typography.bodyMedium)
+                    Switch(
+                        checked = settings.pdfShowPageNumbers,
+                        onCheckedChange = { onUpdateSettings(settings.copy(pdfShowPageNumbers = it)) },
+                        colors = SwitchDefaults.colors(checkedTrackColor = accent, checkedThumbColor = Color(0xFF042F2E))
+                    )
                 }
             }
         }

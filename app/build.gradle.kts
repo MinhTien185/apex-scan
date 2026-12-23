@@ -27,8 +27,8 @@ android {
         applicationId = "com.apexscan.pdf"
         minSdk = 24
         targetSdk = 35
-        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull()) ?: 11
-        versionName = System.getenv("APP_VERSION_NAME") ?: "2.1.1"
+        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull()) ?: 13
+        versionName = System.getenv("APP_VERSION_NAME") ?: "3.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("en", "vi")

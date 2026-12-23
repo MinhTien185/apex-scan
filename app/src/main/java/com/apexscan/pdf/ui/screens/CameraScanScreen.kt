@@ -80,6 +80,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 fun CameraScanScreen(
     capturedCount: Int,
     pagesDir: File,
+    autoCaptureDelayMs: Long = 2000L,
     onBack: () -> Unit,
     onImageCaptured: (File, QuadPoints) -> Unit,
     onImportPhotos: () -> Unit,
@@ -122,6 +123,9 @@ fun CameraScanScreen(
             .build()
     }
     val edgeDetector = remember { DocumentEdgeDetector(requiredStableFrames = 8) }
+    LaunchedEffect(autoCaptureDelayMs) {
+        edgeDetector.setAutoCaptureDelayMs(autoCaptureDelayMs)
+    }
     val analyzerExecutor = remember { Executors.newSingleThreadExecutor() }
     val isDisposed = remember { AtomicBoolean(false) }
     val isAnalyzing = remember { AtomicBoolean(false) }
