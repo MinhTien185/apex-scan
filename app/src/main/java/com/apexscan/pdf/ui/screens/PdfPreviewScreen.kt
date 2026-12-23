@@ -199,17 +199,6 @@ fun PdfPreviewScreen(
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 
-    // Sync status bar icon color to the active PDF viewer header (crisp white icons on dark viewer!)
-    DisposableEffect(palette.isDark) {
-        val window = (context as? Activity)?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
-        val prevLight = controller?.isAppearanceLightStatusBars ?: true
-        controller?.isAppearanceLightStatusBars = !palette.isDark
-        onDispose {
-            controller?.isAppearanceLightStatusBars = prevLight
-        }
-    }
-
     // Fully synchronized per-app color palette
     val palette = remember(viewerStyle, readerDark, wpsReadMode) {
         when (viewerStyle) {
@@ -306,6 +295,17 @@ fun PdfPreviewScreen(
                 pillFg = if (readerDark) Color.White else Color(0xFF111827),
                 isDark = readerDark
             )
+        }
+    }
+
+    // Sync status bar icon color to the active PDF viewer header (crisp white icons on dark viewer!)
+    DisposableEffect(palette.isDark) {
+        val window = (context as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        val prevLight = controller?.isAppearanceLightStatusBars ?: true
+        controller?.isAppearanceLightStatusBars = !palette.isDark
+        onDispose {
+            controller?.isAppearanceLightStatusBars = prevLight
         }
     }
 

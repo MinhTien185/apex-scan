@@ -36,11 +36,13 @@ android {
         applicationId = "com.apexscan.pdf"
         minSdk = 24
         targetSdk = 35
-        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull()) ?: 29
-        versionName = System.getenv("APP_VERSION_NAME") ?: "3.5.7"
+        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull()) ?: 30
+        versionName = System.getenv("APP_VERSION_NAME") ?: "3.5.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        resourceConfigurations += listOf("en", "vi")
+        androidResources {
+            localeFilters += listOf("en", "vi")
+        }
     }
 
     signingConfigs {
