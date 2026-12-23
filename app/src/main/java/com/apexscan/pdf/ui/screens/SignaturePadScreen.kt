@@ -107,8 +107,11 @@ fun SignaturePadScreen(
     var bgThreshold by remember { mutableFloatStateOf(185f) }
     var selectedPlacement by remember { mutableStateOf(SignaturePlacement.BOTTOM_RIGHT) }
 
-    val importedPreview = remember(importedRawBitmap, bgThreshold) {
-        importedRawBitmap?.let { SignatureStore.removeBackground(it, bgThreshold.toInt()) }
+    val importedPreview = remember(importedRawBitmap, bgThreshold, selectedColorIdx) {
+        importedRawBitmap?.let { raw ->
+            val clean = SignatureStore.removeBackground(raw, bgThreshold.toInt())
+            if (selectedColorIdx == 0) clean else SignatureStore.recolor(clean, inkColors[selectedColorIdx].toArgb())
+        }
     }
 
     val imagePicker = rememberLauncherForActivityResult(
@@ -288,7 +291,7 @@ fun SignaturePadScreen(
                                 onDrag = { change, _ -> change.consume(); activePoints = activePoints + change.position },
                                 onDragEnd = {
                                     if (activePoints.isNotEmpty()) {
-                                        strokes.add(SigStroke(activePoints, inkColors[selectedColorIdx], strokeWidthDp * 2.1f))
+                                        strokes.add(SigStroke(activePoints, inkColors[selectedColorIdx], strokeWidthDp * 1.35f))
                                     }
                                     activePoints = emptyList()
                                 },
@@ -312,7 +315,7 @@ fun SignaturePadScreen(
                             drawPath(path, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
                         }
                         strokes.forEach { drawSmooth(it.points, it.color, it.widthPx) }
-                        if (activePoints.isNotEmpty()) drawSmooth(activePoints, inkColors[selectedColorIdx], strokeWidthDp * 2.1f)
+                        if (activePoints.isNotEmpty()) drawSmooth(activePoints, inkColors[selectedColorIdx], strokeWidthDp * 1.35f)
                     }
                     if (strokes.isEmpty() && activePoints.isEmpty()) {
                         Text(stringResource(R.string.sign_canvas_placeholder), color = Color(0xFF94A3B8), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.align(Alignment.Center))

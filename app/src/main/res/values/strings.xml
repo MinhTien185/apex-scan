@@ -229,4 +229,17 @@
     <string name="sig_pos_center">Center</string>
     <string name="sig_pos_tr">Top Right</string>
     <string name="action_clear">Clear</string>
+    <string name="pdf_password_title">Password-Protected PDF</string>
+    <string name="pdf_password_desc">Enter the password to unlock and preview this document.</string>
+    <string name="pdf_password_hint">Password</string>
+    <string name="pdf_password_unlock">Unlock PDF</string>
+    <string name="pdf_password_empty">Please enter a password.</string>
+    <string name="pdf_password_wrong">Incorrect password. Please try again.</string>
+    <string name="viewer_style_title">PDF Viewer Style</string>
+    <string name="viewer_style_desc">Choose your preferred reading look inside the app.</string>
+    <string name="viewer_ios">iOS</string>
+    <string name="viewer_drive">Drive</string>
+    <string name="viewer_word">Word</string>
+    <string name="viewer_adobe">Adobe</string>
+    <string name="viewer_minimal">Minimal</string>
 </resources>

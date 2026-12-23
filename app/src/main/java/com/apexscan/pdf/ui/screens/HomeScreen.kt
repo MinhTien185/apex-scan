@@ -19,6 +19,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -116,6 +118,7 @@ import com.apexscan.pdf.data.LogoStyle
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Switch
 import com.apexscan.pdf.data.PdfQuality
+import com.apexscan.pdf.data.PdfViewerStyle
 import com.apexscan.pdf.data.PdfPageSize
 import com.apexscan.pdf.data.PdfMarginMode
 import com.apexscan.pdf.data.PdfToolType
@@ -224,6 +227,28 @@ fun HomeScreen(
             drawCircle(Brush.radialGradient(listOf(SapphireAura.copy(alpha = a * 0.65f), Color.Transparent), Offset(size.width * 0.86f, size.height * 0.88f), size.width * 0.52f), size.width * 0.52f, Offset(size.width * 0.86f, size.height * 0.88f))
         }
 
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    var totalDrag = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { totalDrag = 0f },
+                        onDragEnd = {
+                            if (totalDrag < -90f && activeTab < 2) {
+                                activeTab += 1
+                            } else if (totalDrag > 90f && activeTab > 0) {
+                                activeTab -= 1
+                            }
+                            totalDrag = 0f
+                        },
+                        onDragCancel = { totalDrag = 0f },
+                        onHorizontalDrag = { _, dragAmount ->
+                            totalDrag += dragAmount
+                        }
+                    )
+                }
+        ) {
         AnimatedContent(
             targetState = activeTab,
             transitionSpec = {
@@ -432,6 +457,8 @@ fun HomeScreen(
             }
         }
 
+        }
+
         // Floating iOS 27 Liquid Glass Capsule with SLIDING WATER DROPLET INDICATOR
         Row(
             modifier = Modifier
@@ -609,21 +636,61 @@ private fun AboutSettingsTab(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(stringResource(R.string.settings_logo_style), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(10.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        LogoStyle.entries.forEach { style ->
-                            val sel = settings.logoStyle == style
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (sel) accent.copy(alpha = 0.16f) else Color.Transparent)
-                                    .border(if (sel) 1.5.dp else 0.dp, if (sel) accent else Color.Transparent, RoundedCornerShape(14.dp))
-                                    .clickable { onUpdateSettings(settings.copy(logoStyle = style)) }
-                                    .padding(8.dp)
-                            ) {
-                                Image(painter = painterResource(style.drawableRes), contentDescription = null, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)))
-                                Spacer(Modifier.height(4.dp))
-                                Text(stringResource(style.labelRes), style = MaterialTheme.typography.labelSmall, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LogoStyle.entries.chunked(4).forEach { rowItems ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                rowItems.forEach { style ->
+                                    val sel = settings.logoStyle == style
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(if (sel) accent.copy(alpha = 0.16f) else Color.Transparent)
+                                            .border(if (sel) 1.5.dp else 0.dp, if (sel) accent else Color.Transparent, RoundedCornerShape(14.dp))
+                                            .clickable { onUpdateSettings(settings.copy(logoStyle = style)) }
+                                            .padding(vertical = 8.dp, horizontal = 4.dp)
+                                    ) {
+                                        Image(painter = painterResource(style.drawableRes), contentDescription = null, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)))
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            text = stringResource(style.labelRes),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                                            maxLines = 2,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // PDF Viewer Style Picker (iOS / Drive / Word / Adobe / Minimal)
+        item {
+            GlassCard(isDark, accent, borderColor) {
+                Text(stringResource(R.string.viewer_style_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(R.string.viewer_style_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PdfViewerStyle.entries.chunked(3).forEach { rowItems ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowItems.forEach { vStyle ->
+                                val sel = settings.pdfViewerStyle == vStyle
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (sel) accent.copy(alpha = 0.22f) else Color.Transparent,
+                                    border = BorderStroke(1.dp, if (sel) accent else borderColor),
+                                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable {
+                                        onUpdateSettings(settings.copy(pdfViewerStyle = vStyle))
+                                    }
+                                ) {
+                                    Text(stringResource(vStyle.labelRes), modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), style = MaterialTheme.typography.labelMedium, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium)
+                                }
                             }
                         }
                     }

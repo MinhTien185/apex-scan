@@ -585,4 +585,70 @@ object PdfExtendedToolkit {
     private fun buildOutFile(exportsDir: File, prefix: String): File {
         return File(exportsDir.apply { mkdirs() }, "${prefix}_${System.currentTimeMillis()}.pdf")
     }
+
+    data class PlacedSignatureSpec(
+        val bitmap: Bitmap,
+        val pageIndex: Int,
+        val xFraction: Float,
+        val yFraction: Float,
+        val widthFraction: Float
+    )
+
+    fun stampMultipleSignaturesOnPdf(
+        context: Context,
+        pdfUri: Uri,
+        placements: List<PlacedSignatureSpec>,
+        exportsDir: File
+    ): ScanDocument {
+        require(placements.isNotEmpty()) { "At least one signature placement is required." }
+        val temp = copyUriToTemp(context, pdfUri, ".pdf") ?: error("Cannot read PDF.")
+        val outFile = buildOutFile(exportsDir, "Signed")
+        val outDoc = PdfDocument()
+        var totalPages = 0
+        try {
+            ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                PdfRenderer(pfd).use { renderer ->
+                    totalPages = renderer.pageCount
+                    for (i in 0 until totalPages) {
+                        renderer.openPage(i).use { page ->
+                            val pdfW = page.width
+                            val pdfH = page.height
+                            val bmp = Bitmap.createBitmap((pdfW * 1.5f).toInt(), (pdfH * 1.5f).toInt(), Bitmap.Config.ARGB_8888)
+                            Canvas(bmp).drawColor(Color.WHITE)
+                            page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                            val pi = PdfDocument.PageInfo.Builder(pdfW, pdfH, i + 1).create()
+                            val newPage = outDoc.startPage(pi)
+                            newPage.canvas.drawBitmap(bmp, null, Rect(0, 0, pdfW, pdfH), null)
+                            bmp.recycle()
+
+                            placements.filter { it.pageIndex == i }.forEach { spec ->
+                                val sigW = pdfW * spec.widthFraction.coerceIn(0.12f, 0.55f)
+                                val sigH = sigW * (spec.bitmap.height.toFloat() / spec.bitmap.width.toFloat().coerceAtLeast(1f))
+                                val left = (pdfW * spec.xFraction).coerceIn(8f, (pdfW - sigW - 8f).coerceAtLeast(8f))
+                                val top = (pdfH * spec.yFraction).coerceIn(8f, (pdfH - sigH - 8f).coerceAtLeast(8f))
+                                newPage.canvas.drawBitmap(
+                                    spec.bitmap,
+                                    null,
+                                    RectF(left, top, left + sigW, top + sigH),
+                                    Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                                )
+                            }
+                            outDoc.finishPage(newPage)
+                        }
+                    }
+                }
+            }
+            FileOutputStream(outFile).use { outDoc.writeTo(it) }
+        } finally {
+            outDoc.close()
+            temp.delete()
+        }
+        return ScanDocument(
+            title = "Signed_${System.currentTimeMillis() % 100000}",
+            pdfPath = outFile.absolutePath,
+            sha256 = PdfExporter.computeSha256(outFile),
+            pageCount = totalPages,
+            fileSizeBytes = outFile.length()
+        )
+    }
 }

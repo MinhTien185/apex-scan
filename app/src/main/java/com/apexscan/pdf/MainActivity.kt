@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.apexscan.pdf.data.AppSettingsStore
+import com.apexscan.pdf.data.LauncherIconSwitcher
 import com.apexscan.pdf.ui.ApexScanApp
 import com.apexscan.pdf.ui.screens.SplashScreenOverlay
 import com.apexscan.pdf.ui.theme.ApexScanTheme
@@ -21,6 +22,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val settingsStore = AppSettingsStore(applicationContext)
+        LauncherIconSwitcher.ensureLauncherVisible(applicationContext)
         setContent {
             var appSettings by remember { mutableStateOf(settingsStore.load()) }
             var showSplash by remember { mutableStateOf(true) }

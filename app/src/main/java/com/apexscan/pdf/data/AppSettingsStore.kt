@@ -45,24 +45,48 @@ enum class LogoStyle(
 }
 
 object LauncherIconSwitcher {
+    private val legacyAliases = listOf(
+        "com.apexscan.pdf.MainActivityCyan",
+        "com.apexscan.pdf.MainActivityViolet",
+        "com.apexscan.pdf.MainActivityGold"
+    )
+
     fun apply(context: Context, style: LogoStyle) {
         val pm = context.packageManager
         val pkg = context.packageName
-        LogoStyle.entries.forEach { entry ->
-            val targetState = if (entry == style) {
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            } else {
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-            }
-            val component = ComponentName(pkg, entry.aliasClassName)
+        // Always disable legacy aliases first
+        legacyAliases.forEach { alias ->
             runCatching {
                 pm.setComponentEnabledSetting(
-                    component,
-                    targetState,
+                    ComponentName(pkg, alias),
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                     PackageManager.DONT_KILL_APP
                 )
             }
         }
+        // Enable the selected alias FIRST so the app is never without an icon
+        runCatching {
+            pm.setComponentEnabledSetting(
+                ComponentName(pkg, style.aliasClassName),
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP
+            )
+        }
+        // Disable all other active aliases
+        LogoStyle.entries.filter { it != style }.forEach { entry ->
+            runCatching {
+                pm.setComponentEnabledSetting(
+                    ComponentName(pkg, entry.aliasClassName),
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP
+                )
+            }
+        }
+    }
+
+    fun ensureLauncherVisible(context: Context) {
+        val settings = AppSettingsStore(context).load()
+        apply(context, settings.logoStyle)
     }
 }
 
@@ -79,6 +103,14 @@ enum class SignaturePlacement(@StringRes val labelRes: Int, val xFrac: Float, va
     BOTTOM_LEFT(R.string.sig_pos_bl, 0.06f, 0.80f),
     CENTER(R.string.sig_pos_center, 0.36f, 0.44f),
     TOP_RIGHT(R.string.sig_pos_tr, 0.66f, 0.08f)
+}
+
+enum class PdfViewerStyle(@StringRes val labelRes: Int) {
+    IOS_QUICK_LOOK(R.string.viewer_ios),
+    GOOGLE_DRIVE(R.string.viewer_drive),
+    MICROSOFT_WORD(R.string.viewer_word),
+    ADOBE_ACROBAT(R.string.viewer_adobe),
+    MINIMAL_ZEN(R.string.viewer_minimal)
 }
 
 enum class PdfPageSize(@StringRes val labelRes: Int) {
@@ -108,6 +140,7 @@ data class AppSettings(
     val pdfMarginMode: PdfMarginMode = PdfMarginMode.MEDIUM,
     val pdfQuality: PdfQuality = PdfQuality.BALANCED,
     val pdfShowPageNumbers: Boolean = true,
+    val pdfViewerStyle: PdfViewerStyle = PdfViewerStyle.IOS_QUICK_LOOK,
     val quickTools: List<PdfToolType> = listOf(
         PdfToolType.OCR_EXTRACT,
         PdfToolType.MERGE,
@@ -130,6 +163,7 @@ class AppSettingsStore(context: Context) {
         val margin = runCatching { PdfMarginMode.valueOf(prefs.getString("pdf_margin", PdfMarginMode.MEDIUM.name)!!) }.getOrDefault(PdfMarginMode.MEDIUM)
         val quality = runCatching { PdfQuality.valueOf(prefs.getString("pdf_quality", PdfQuality.BALANCED.name)!!) }.getOrDefault(PdfQuality.BALANCED)
         val showNums = prefs.getBoolean("pdf_show_page_nums", true)
+        val viewerStyle = runCatching { PdfViewerStyle.valueOf(prefs.getString("pdf_viewer_style", PdfViewerStyle.IOS_QUICK_LOOK.name)!!) }.getOrDefault(PdfViewerStyle.IOS_QUICK_LOOK)
         val savedQuick = prefs.getString("quick_tools", null)
         val quickList = if (savedQuick.isNullOrBlank()) {
             AppSettings().quickTools
@@ -138,7 +172,7 @@ class AppSettingsStore(context: Context) {
                 runCatching { PdfToolType.valueOf(name) }.getOrNull()
             }.ifEmpty { AppSettings().quickTools }
         }
-        return AppSettings(theme, accent, logo, autoDelay, pageSize, margin, quality, showNums, quickList)
+        return AppSettings(theme, accent, logo, autoDelay, pageSize, margin, quality, showNums, viewerStyle, quickList)
     }
 
     fun save(settings: AppSettings) {
@@ -151,6 +185,7 @@ class AppSettingsStore(context: Context) {
             .putString("pdf_margin", settings.pdfMarginMode.name)
             .putString("pdf_quality", settings.pdfQuality.name)
             .putBoolean("pdf_show_page_nums", settings.pdfShowPageNumbers)
+            .putString("pdf_viewer_style", settings.pdfViewerStyle.name)
             .putString("quick_tools", settings.quickTools.joinToString(",") { it.name })
             .apply()
     }

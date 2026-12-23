@@ -26,7 +26,10 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -385,6 +388,12 @@ fun ApexScanApp(
 
     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            BackHandler(enabled = currentScreen != AppScreen.Home) {
+                currentScreen = when (currentScreen) {
+                    is AppScreen.TransformWarp -> AppScreen.ReviewExport
+                    else -> AppScreen.Home
+                }
+            }
             when (val screen = currentScreen) {
                 AppScreen.Home -> HomeScreen(
                     documents = documents,
@@ -409,6 +418,7 @@ fun ApexScanApp(
 
                 is AppScreen.PdfPreview -> PdfPreviewScreen(
                     document = screen.document,
+                    viewerStyle = settings.pdfViewerStyle,
                     onBack = { currentScreen = AppScreen.Home },
                     onShare = { sharePdf(screen.document) },
                     onOpenExternal = { openExternalPdf(screen.document) },

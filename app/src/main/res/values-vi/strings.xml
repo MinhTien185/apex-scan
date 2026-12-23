@@ -229,4 +229,17 @@
     <string name="sig_pos_center">Giữa trang</string>
     <string name="sig_pos_tr">Trên phải</string>
     <string name="action_clear">Xóa</string>
+    <string name="pdf_password_title">PDF được bảo vệ bằng mật khẩu</string>
+    <string name="pdf_password_desc">Nhập mật khẩu để mở khóa và xem trước tài liệu này.</string>
+    <string name="pdf_password_hint">Mật khẩu</string>
+    <string name="pdf_password_unlock">Mở khóa PDF</string>
+    <string name="pdf_password_empty">Vui lòng nhập mật khẩu.</string>
+    <string name="pdf_password_wrong">Mật khẩu chưa đúng, vui lòng thử lại.</string>
+    <string name="viewer_style_title">Kiểu trình xem trước PDF</string>
+    <string name="viewer_style_desc">Chọn giao diện đọc file PDF yêu thích ngay trong app.</string>
+    <string name="viewer_ios">iOS</string>
+    <string name="viewer_drive">Google Drive</string>
+    <string name="viewer_word">MS Word</string>
+    <string name="viewer_adobe">Adobe PDF</string>
+    <string name="viewer_minimal">Tối giản</string>
 </resources>

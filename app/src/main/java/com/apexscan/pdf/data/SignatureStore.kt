@@ -67,4 +67,23 @@ object SignatureStore {
         }
         return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
     }
+
+    /**
+     * Recolors any transparent ink signature (including saved signatures)
+     * while preserving exact stroke alpha edges.
+     */
+    fun recolor(source: Bitmap, newColorArgb: Int): Bitmap {
+        val w = source.width
+        val h = source.height
+        val pixels = IntArray(w * h)
+        source.getPixels(pixels, 0, w, 0, 0, w, h)
+        val rgb = newColorArgb and 0x00FFFFFF
+        for (i in pixels.indices) {
+            val alpha = (pixels[i] ushr 24) and 0xFF
+            if (alpha > 8) {
+                pixels[i] = (alpha shl 24) or rgb
+            }
+        }
+        return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
+    }
 }
