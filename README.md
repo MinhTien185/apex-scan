@@ -1,163 +1,71 @@
-# ApexScan PDF
+# ApexScan PDF (Android)
 
-ApexScan PDF là ứng dụng quét tài liệu và xử lý PDF dành cho Android. Với giao diện song ngữ Anh - Việt, ứng dụng giúp biến ảnh tài liệu thành PDF nhiều trang rõ nét, đồng thời cung cấp bộ công cụ chỉnh sửa và chuyển đổi PDF trực tiếp trên thiết bị.
+**English** | **Tiếng Việt**
 
-Không cần tài khoản, không bắt buộc kết nối máy chủ để sử dụng các chức năng chính. Dữ liệu quét và PDF đã xử lý được lưu trong ứng dụng trên thiết bị.
+Modern, high-contrast Android PDF document scanner built with **Kotlin**, **Jetpack Compose**, **Material 3**, and **CameraX 1.4.1**. Supports direct camera scanning with **Auto-Capture** stability detection, **Manual Capture**, multi-photo **Gallery Import**, adaptive filters tailored for **colored/pastel/aged/white paper**, **SHA-256 fixed-key APK signing**, and **English / Vietnamese** runtime switching.
 
-## Tính năng chính
+---
 
-### Quét tài liệu bằng camera
+## Key Features / Tính năng nổi bật
 
-- Nhận diện khung tài liệu trực tiếp khi xem trước camera.
-- Tự động chụp khi tài liệu đứng yên và đủ rõ.
-- Chuyển sang chế độ chụp thủ công để tự quyết định thời điểm chụp.
-- Bật hoặc tắt đèn flash theo điều kiện ánh sáng.
-- Xem và kiểm tra số trang ngay sau khi chụp.
+- **Direct Camera Scan (Quét cam trực tiếp)**: Live CameraX viewfinder with real-time document boundary detection and corner guide overlay.
+- **Auto-Capture & Manual Capture (Tự chụp & Chụp thủ công)**: Frame stability & sharpness analyzer automatically captures when the document is held steady, with one-tap toggle to manual shutter.
+- **Import Existing Photos (Chọn ảnh có sẵn)**: Android Photo Picker supports selecting multiple images from gallery into a single PDF.
+- **Multi-Paper Adaptive Filters (Hỗ trợ đa dạng loại giấy màu sắc)**:
+  - **Original / Ảnh gốc**
+  - **Magic Color / Màu thông minh** (shadow removal + ink vibrancy boost)
+  - **Colored Paper / Giấy màu** (preserves pastel/blue/yellow/pink paper tint while sharpening ink)
+  - **Crisp B&W / Trắng đen nét** (adaptive local thresholding for white printed documents)
+  - **Grayscale / Thang xám**
+  - **Warm Paper / Giấy cũ** (gentle denoising for aged/yellowed pages)
+- **PDF Export + SHA-256 Integrity**: Exports clean multi-page A4 PDFs via `PdfDocument`, prints real SHA-256 checksum, and shares via `FileProvider`.
+- **Bilingual UI (Giao diện Anh / Việt)**: Complete `values/strings.xml` and `values-vi/strings.xml` with in-app toggle button.
+- **Automated GitHub Actions CI/CD**: Auto-builds signed APKs, verifies SHA-256 certificate via `apksigner`, unzips & organizes outputs into `releases/v<version>/`, commits organized folders back to the repo, uploads artifacts, and creates GitHub Releases on tag push.
 
-### Nhập ảnh có sẵn
+---
 
-- Chọn một hoặc nhiều ảnh trong thư viện để tạo thành một tài liệu PDF.
-- Thêm trang mới vào phiên quét hiện tại.
-- Tiếp tục quét ngay cả khi chưa cấp quyền camera bằng cách chọn ảnh có sẵn.
+## Fixed SHA-256 Signing / Chữ ký cố định SHA-256
 
-### Chỉnh sửa từng trang
+- Keystore: `app/signing/apexscan-fixed.jks`
+- Algorithm: `SHA256withRSA` (2048-bit RSA, v1/v2/v3 signing enabled)
+- Alias: `apexscan`
+- SHA-256 Fingerprint: see `signing/SHA256_FINGERPRINT.txt`
+  ```
+  58:47:02:93:6C:C0:EC:38:50:3C:DC:52:12:2F:08:F7:87:04:E7:13:8E:AD:E5:A8:5E:9F:A1:37:22:97:E6:41
+  ```
 
-- Xem trước trang tài liệu trước khi xuất.
-- Xoay trang theo từng góc chạm.
-- Cắt tự động theo biên tài liệu.
-- Thay đổi thứ tự trang hoặc xóa trang không cần thiết.
-- Áp dụng bộ lọc màu cho từng trang hoặc cho toàn bộ tài liệu.
+> **Security Tip / Lưu ý bảo mật:** Before making a GitHub repository public, move the keystore into **GitHub Secrets** (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) and remove the sample password from `keystore.properties`. The workflow automatically prefers GitHub Secrets when configured.
 
-Các bộ lọc giấy và màu gồm:
+---
 
-- **Ảnh gốc** giữ nguyên màu của bản chụp.
-- **Màu thông minh** tăng độ sắc nét và làm rõ chữ trong bóng tối.
-- **Giấy màu** giữ sắc thái giấy xanh, vàng, hồng hoặc màu pastel.
-- **Trắng đen nét** tối ưu tài liệu in, bản scan hoặc văn bản trắng đen.
-- **Thang xám** chuyển trang sang phiên bản xám.
-- **Giấy cũ** giảm nhiễu và tạo gam màu ấm cho tài liệu vàng hoặc đã sờn.
+## Push to a New GitHub Repository / Đưa dự án lên GitHub
 
-### Biến dạng và chỉnh khung trang
+```bash
+# 1. Unzip ApexScan-PDF-Android.zip and enter the folder
+cd ApexScan-PDF
 
-- Kéo các góc và điểm giữa để chỉnh phối cảnh, nghiêng hoặc căn khung tài liệu.
-- Thêm trục gập dọc hoặc gập ngang để xử lý trang bị cong hoặc gấp.
-- Điều chỉnh độ uốn, vị trí đường gập và độ rộng ảnh hưởng.
-- Lấp viền giấy bằng màu nền được nhận diện hoặc màu trắng.
-- Chọn bố cục vừa khít, A4 dọc hoặc A4 ngang.
-- Đặt lại thay đổi khi cần.
+# 2. Initialize git repository
+git init
+git add .
+git commit -m "feat: initial ApexScan PDF Android project with SHA-256 CI workflow"
 
-### Xuất và quản lý PDF
+# 3. Create new GitHub repo (using GitHub CLI) and push
+gh repo create apexscan-pdf --public --source=. --remote=origin --push
 
-- Đặt tên tài liệu trước khi xuất.
-- Tạo PDF nhiều trang.
-- Hiển thị mã băm SHA-256 của PDF sau khi xuất để đối chiếu tính nguyên vẹn.
-- Tìm tài liệu theo tên.
-- Xem trang số lượng tài liệu và số trang đã lưu.
-- Mở PDF bằng ứng dụng đọc PDF trên máy.
-- Chia sẻ PDF qua các ứng dụng khác.
-- Xóa tài liệu khỏi thư viện của ApexScan PDF.
+# 4. Trigger a versioned release build
+git tag v1.0.0
+git push origin v1.0.0
+```
 
-## Công cụ PDF
-
-### Quét và khôi phục
-
-- Tạo PDF thẻ ID.
-- Nhận dạng văn bản bằng OCR.
-- Quét mã QR và mã vạch.
-- Thêm nhãn thời gian vào PDF.
-- Khôi phục ảnh qua công cụ xử lý ảnh.
-- Chọn ảnh hiện có để thêm vào quy trình xử lý.
-
-### Chuyển đổi và ghép
-
-- Chuyển văn bản trong PDF thành tài liệu Word.
-- Chuyển nội dung trích xuất thành bảng tính CSV.
-- Chuyển từng trang PDF thành ảnh.
-- Ghép nhiều trang PDF thành một ảnh dài.
-- Ghép hai PDF trở lên thành một PDF.
-- Tách trang theo dải trang, ví dụ một số trang liên tiếp hoặc các trang rời.
-
-### Chỉnh sửa, đóng dấu và in
-
-- Ký tay trực tiếp bằng ngón tay hoặc bút cảm ứng.
-- Chèn chữ ký vào trang cuối của PDF.
-- Thêm logo làm dấu mờ.
-- Thêm dòng chữ watermark.
-- Loại bỏ dấu và watermark khỏi PDF khi dấu nguồn có thể nhận diện.
-- Nén PDF ở ba mức chất lượng.
-- Khóa PDF bằng mật khẩu mã hóa AES-128.
-- Mở PDF trong trình in của Android.
-
-## Hướng dẫn sử dụng
-
-### 1. Cài đặt
-
-Tải phiên bản Android mới nhất từ mục **Releases** của dự án. Sau khi cài đặt, mở ApexScan PDF và cấp quyền camera khi muốn quét tài liệu trực tiếp.
-
-Yêu cầu:
-
-- Android 7.0 trở lên.
-- Máy có camera để sử dụng tính năng quét trực tiếp.
-- Quyền truy cập camera và quyền chia sẻ, mở hoặc in PDF thông qua ứng dụng khác khi cần.
-
-### 2. Quét tài liệu
-
-1. Trên màn hình chính, chọn nút camera ở thanh điều hướng.
-2. Căn tài liệu trọn trong khung nhận diện.
-3. Chọn **Tự chụp** để ứng dụng chụp khi tài liệu đứng yên, hoặc chọn **Thủ công** để tự ấn nút chụp.
-4. Có thể bật đèn flash khi môi trường thiếu sáng.
-5. Sau mỗi trang, tiếp tục quét hoặc chọn **Xem lại** để vào màn hình chỉnh sửa.
-
-### 3. Chọn ảnh có sẵn
-
-1. Chọn **Chọn ảnh có sẵn** trên màn hình chính hoặc trong chế độ camera.
-2. Chọn một hoặc nhiều ảnh trong thư viện.
-3. Các ảnh được thêm vào danh sách trang quét.
-4. Mở **Xem lại** để xoay, cắt, chỉnh trang, chọn bộ lọc hoặc biến dạng.
-
-### 4. Chỉnh sửa và xuất PDF
-
-1. Đặt tên tài liệu trong ô tên tài liệu.
-2. Chọn trang cần chỉnh bằng thanh danh sách trang.
-3. Dùng nút xoay, cắt tự động, xóa hoặc thay đổi thứ tự trang.
-4. Chọn biểu tượng **Biến dạng & Chỉnh trang gập** để chỉnh góc, trục gập và nền giấy.
-5. Chọn bộ lọc phù hợp cho trang hiện tại. Chọn **Áp dụng tất cả** khi muốn dùng cùng bộ lọc cho mọi trang.
-6. Chọn **Xuất PDF**.
-7. Khi hoàn tất, tài liệu xuất hiện trong mục **Tài liệu gần đây**.
-
-### 5. Quản lý tài liệu
-
-- Dùng thanh tìm kiếm để lọc tài liệu theo tên.
-- Chọn tài liệu để mở bằng ứng dụng PDF.
-- Chọn nút chia sẻ để gửi PDF qua ứng dụng khác.
-- Chọn nút xóa để loại tài liệu khỏi ApexScan PDF.
-
-### 6. Sử dụng công cụ PDF
-
-1. Chọn tab **Công cụ** ở thanh điều hướng.
-2. Chọn công cụ phù hợp trong nhóm Quét và khôi phục, Chuyển đổi và ghép hoặc Chỉnh sửa, đóng dấu và in.
-3. Chọn file PDF hoặc ảnh theo yêu cầu của công cụ.
-4. Nhập trang, mật khẩu, dòng chữ hoặc tùy chọn xử lý khi được yêu cầu.
-5. Chờ thao tác hoàn tất; file mới sẽ được lưu trong thư viện của ứng dụng.
-
-Một số hướng dẫn ngắn theo công cụ:
-
-- **Tách trang:** nhập dải trang cần lấy, ví dụ 1-3 hoặc 1,4-6.
-- **Nén PDF:** chọn chất lượng cao, cân bằng hoặc siêu nhẹ tùy mục đích lưu trữ.
-- **Chèn watermark:** nhập dòng chữ muốn đóng trên PDF.
-- **Khóa PDF:** nhập mật khẩu; hãy ghi nhớ mật khẩu vì ứng dụng không có cơ chế khôi phục mật khẩu.
-- **Ký PDF:** ký trong khung ký tay, xác nhận, sau đó chọn PDF và chữ ký sẽ được đặt ở trang cuối.
-- **OCR:** chọn ảnh rõ nét, nằm thẳng và có đủ ánh sáng để kết quả trích văn bản chính xác hơn.
-- **PDF thành ảnh:** mỗi trang PDF được lưu thành ảnh riêng.
-- **PDF thành ảnh dài:** các trang được ghép theo chiều dọc thành một ảnh.
-
-## Ngôn ngữ
-
-ApexScan PDF hỗ trợ giao diện tiếng Anh và tiếng Việt. Chọn nút ngôn ngữ trên màn hình chính hoặc trong mục Công cụ để đổi ngôn ngữ ngay lập tức.
-
-## Quyền riêng tư và dữ liệu
-
-- Tài liệu quét và PDF xử lý được lưu trong bộ nhớ riêng của ứng dụng trên thiết bị.
-- Tính năng OCR và quét mã được thiết kế để xử lý trên thiết bị.
-- ApexScan PDF không yêu cầu đăng nhập tài khoản.
-- Việc chia sẻ tài liệu chỉ xảy ra khi bạn chủ động chọn mở hoặc chia sẻ PDF.
+After pushing, GitHub Actions will automatically:
+1. Build `assembleRelease` & `assembleDebug` with your fixed SHA-256 signature.
+2. Verify the APK signature using `apksigner`.
+3. Unzip & organize files into:
+   ```
+   releases/v<version>/
+   ├── apk/                # Signed release & debug APKs
+   ├── checksums/          # SHA256SUMS.txt
+   ├── metadata/           # SIGNING_SHA256.txt, APKSIGNER_VERIFY.txt, APK_STRUCTURE.txt, release-info.json
+   └── unpacked_contents/  # Extracted manifest/, dex/, meta_inf/, resources/
+   ```
+4. Upload downloadable artifacts and commit the organized `releases/` folder to your repo.
