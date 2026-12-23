@@ -107,6 +107,12 @@ fun SignaturePadScreen(
     var bgThreshold by remember { mutableFloatStateOf(185f) }
     var selectedPlacement by remember { mutableStateOf(SignaturePlacement.BOTTOM_RIGHT) }
 
+    val inkColors = remember {
+        listOf(Color(0xFF0F172A), Color(0xFF1D4ED8), Color(0xFFDC2626), Color(0xFF047857))
+    }
+    var selectedColorIdx by remember { mutableIntStateOf(0) }
+    var strokeWidthDp by remember { mutableFloatStateOf(4.2f) }
+
     val importedPreview = remember(importedRawBitmap, bgThreshold, selectedColorIdx) {
         importedRawBitmap?.let { raw ->
             val clean = SignatureStore.removeBackground(raw, bgThreshold.toInt())
@@ -128,11 +134,7 @@ fun SignaturePadScreen(
         }
     }
 
-    val inkColors = remember {
-        listOf(Color(0xFF0F172A), Color(0xFF1D4ED8), Color(0xFFDC2626), Color(0xFF047857))
-    }
-    var selectedColorIdx by remember { mutableIntStateOf(0) }
-    var strokeWidthDp by remember { mutableFloatStateOf(4.2f) }
+
     val accent = MaterialTheme.colorScheme.primary
 
     Column(

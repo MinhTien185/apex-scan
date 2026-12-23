@@ -390,7 +390,7 @@ fun ApexScanApp(
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             BackHandler(enabled = currentScreen != AppScreen.Home) {
                 currentScreen = when (currentScreen) {
-                    is AppScreen.TransformWarp -> AppScreen.ReviewExport
+                    is AppScreen.Transform -> AppScreen.Review
                     else -> AppScreen.Home
                 }
             }
