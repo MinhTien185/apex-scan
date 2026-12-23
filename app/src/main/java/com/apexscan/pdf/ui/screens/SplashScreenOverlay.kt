@@ -61,10 +61,10 @@ fun SplashScreenOverlay(
         LogoStyle.HALLOWEEN -> listOf(Color(0xFF2E1065), Color(0xFF0F0520), Color(0xFFF97316), Color(0xFFFBBF24), Color(0xFFFDBA74))
         LogoStyle.LIQUID_LIGHT -> listOf(Color(0xFFEFF6FF), Color(0xFFDBEAFE), Color(0xFF0EA5E9), Color(0xFF10B981), Color(0xFF38BDF8))
         LogoStyle.LIQUID_DARK -> listOf(Color(0xFF090F1E), Color(0xFF1E1B4B), Color(0xFF22D3EE), Color(0xFFA78BFA), Color(0xFFC084FC))
-        LogoStyle.DEFAULT_LIGHT -> listOf(Color(0xFF07111F), Color(0xFF0B1E30), accentPalette.primaryColor, accentPalette.secondaryColor, accentPalette.primaryColor)
+        LogoStyle.DEFAULT_LIGHT -> listOf(Color(0xFFF1F5F9), Color(0xFFE2E8F0), accentPalette.primaryColor, accentPalette.secondaryColor, accentPalette.primaryColor)
         LogoStyle.DEFAULT_DARK -> listOf(Color(0xFF060C18), Color(0xFF0A1426), Color(0xFF10F0A4), Color(0xFF22D3EE), Color(0xFF10F0A4))
     }
-    val isLightBg = logoStyle == LogoStyle.LIQUID_LIGHT
+    val isLightBg = logoStyle == LogoStyle.LIQUID_LIGHT || logoStyle == LogoStyle.DEFAULT_LIGHT
     val textColor = if (isLightBg) Color(0xFF0F172A) else Color.White
 
     val phoneAlpha = remember { Animatable(0f) }
@@ -84,10 +84,10 @@ fun SplashScreenOverlay(
         launch { phoneAlpha.animateTo(1f, tween(260)) }
         launch { phoneScale.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)) }
         delay(180)
-        scanY.animateTo(1f, tween(740, easing = FastOutSlowInEasing))
+        scanY.animateTo(1f, tween(560, easing = FastOutSlowInEasing))
 
         // Camera flash burst
-        flashAlpha.animateTo(0.95f, tween(85))
+        flashAlpha.animateTo(0.36f, tween(90))
         launch { phoneAlpha.animateTo(0f, tween(220)) }
         launch { phoneScale.animateTo(1.18f, tween(260, easing = FastOutSlowInEasing)) }
         flashAlpha.animateTo(0f, tween(340, easing = FastOutSlowInEasing))
@@ -98,11 +98,11 @@ fun SplashScreenOverlay(
         delay(120)
         launch { titleAlpha.animateTo(1f, tween(300)) }
         launch { titleY.animateTo(0f, tween(300, easing = FastOutSlowInEasing)) }
-        delay(620)
+        delay(440)
 
         // Zoom straight into app
-        launch { exitZoom.animateTo(1.38f, tween(380, easing = FastOutSlowInEasing)) }
-        exitAlpha.animateTo(0f, tween(360, easing = FastOutSlowInEasing))
+        launch { exitZoom.animateTo(1.24f, tween(280, easing = FastOutSlowInEasing)) }
+        exitAlpha.animateTo(0f, tween(260, easing = FastOutSlowInEasing))
         onFinished()
     }
 
@@ -119,7 +119,7 @@ fun SplashScreenOverlay(
             val c = Offset(size.width * 0.5f, size.height * 0.46f)
             drawCircle(
                 brush = Brush.radialGradient(
-                    listOf(themeAccent.copy(alpha = 0.28f), Color.Transparent),
+                    listOf(themeAccent.copy(alpha = if (isLightBg) 0.16f else 0.22f), Color.Transparent),
                     center = c,
                     radius = size.width * 0.60f
                 ),

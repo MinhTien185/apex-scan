@@ -18,6 +18,20 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -483,7 +497,12 @@ fun PdfPreviewScreen(
 
             LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(top = 68.dp, bottom = bottomContentPad, start = hPad, end = hPad),
+                contentPadding = PaddingValues(
+                    top = 64.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+                    bottom = bottomContentPad + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                    start = hPad,
+                    end = hPad
+                ),
                 verticalArrangement = Arrangement.spacedBy(pageGap),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -534,42 +553,135 @@ fun PdfPreviewScreen(
                 }
             }
 
-            // Floating Page Badge styled & positioned per reference video
+            // Scroll-synced Page Indicator / Flush-Right Draggable Scroll Handle
+            val statusTopPad = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+            val navBottomPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             val badgeText = when (viewerStyle) {
                 PdfViewerStyle.MICROSOFT_WORD -> stringResource(R.string.viewer_page_of, activePageIdx + 1, pages.size)
                 else -> "${activePageIdx + 1}/${pages.size}"
             }
-            val badgeAlign = when (viewerStyle) {
-                PdfViewerStyle.MICROSOFT_WORD,
-                PdfViewerStyle.ONEDRIVE -> Alignment.BottomCenter
-                PdfViewerStyle.IOS_QUICK_LOOK -> Alignment.TopStart
-                else -> Alignment.CenterEnd
-            }
-            val badgeTopPad = if (viewerStyle == PdfViewerStyle.IOS_QUICK_LOOK) 72.dp else 0.dp
-            val badgeStartPad = if (viewerStyle == PdfViewerStyle.IOS_QUICK_LOOK) 14.dp else 0.dp
-            val badgeEndPad = if (badgeAlign == Alignment.CenterEnd) 12.dp else 0.dp
-            val badgeBottomPad = when (viewerStyle) {
-                PdfViewerStyle.MICROSOFT_WORD, PdfViewerStyle.ONEDRIVE -> 24.dp
-                else -> 0.dp
-            }
 
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = palette.pillBg,
-                border = BorderStroke(1.dp, palette.barFg.copy(alpha = 0.14f)),
-                shadowElevation = 4.dp,
-                modifier = Modifier
-                    .align(badgeAlign)
-                    .padding(top = badgeTopPad, start = badgeStartPad, end = badgeEndPad, bottom = badgeBottomPad)
-                    .clickable { showGridSheet = true }
-            ) {
-                Text(
-                    badgeText,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.pillFg,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                )
+            if (viewerStyle == PdfViewerStyle.MICROSOFT_WORD || viewerStyle == PdfViewerStyle.ONEDRIVE) {
+                // Centered bottom pill (Word "1 trên N" / OneDrive "1/N")
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = palette.pillBg,
+                    border = BorderStroke(1.dp, palette.barFg.copy(alpha = 0.14f)),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 20.dp + navBottomPad)
+                        .clickable { showGridSheet = true }
+                ) {
+                    Text(
+                        badgeText,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.pillFg,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
+            } else if (viewerStyle == PdfViewerStyle.IOS_QUICK_LOOK) {
+                // iOS Quick Look top-left subtle page pill
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = palette.pillBg,
+                    border = BorderStroke(0.5.dp, palette.barFg.copy(alpha = 0.14f)),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(top = 68.dp + statusTopPad, start = 14.dp)
+                        .clickable { showGridSheet = true }
+                ) {
+                    Text(
+                        badgeText,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.pillFg,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+            } else {
+                // Google Drive / CamScanner / Adobe / WPS:
+                // TRUE scroll-tracking, flush-right D-shaped draggable thumb (NOT stuck in center!)
+                val scrollFraction by remember {
+                    derivedStateOf {
+                        val info = listState.layoutInfo
+                        val total = info.totalItemsCount
+                        if (total <= 1 || info.visibleItemsInfo.isEmpty()) 0f
+                        else {
+                            val firstIdx = listState.firstVisibleItemIndex
+                            val firstItem = info.visibleItemsInfo.first()
+                            val itemSize = firstItem.size.coerceAtLeast(1)
+                            val partial = (-firstItem.offset).toFloat() / itemSize
+                            val maxVisible = (info.viewportEndOffset - info.viewportStartOffset).toFloat()
+                            val approxTotalItems = total.toFloat() - (maxVisible / itemSize).coerceAtLeast(0f)
+                            if (approxTotalItems <= 0.1f) {
+                                (firstIdx.toFloat() / (total - 1).coerceAtLeast(1)).coerceIn(0f, 1f)
+                            } else {
+                                ((firstIdx + partial) / approxTotalItems).coerceIn(0f, 1f)
+                            }
+                        }
+                    }
+                }
+                val railTop = 64.dp + statusTopPad + 8.dp
+                val railBottom = bottomContentPad + navBottomPad + 8.dp
+
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .padding(top = railTop, bottom = railBottom)
+                        .width(68.dp)
+                ) {
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    val thumbHeightPx = with(density) { 36.dp.toPx() }
+                    val trackRangePx = (constraints.maxHeight - thumbHeightPx).coerceAtLeast(1f)
+                    val offsetY = (scrollFraction * trackRangePx).roundToInt()
+
+                    // Subtle right-edge scroll track line
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .fillMaxHeight()
+                            .width(2.5.dp)
+                            .background(palette.barFg.copy(alpha = 0.08f))
+                    )
+
+                    // Flush-right D-shaped draggable handle
+                    Surface(
+                        shape = RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp, topEnd = 0.dp, bottomEnd = 0.dp),
+                        color = palette.pillBg,
+                        border = BorderStroke(0.75.dp, palette.barFg.copy(alpha = 0.16f)),
+                        shadowElevation = 2.dp,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset { IntOffset(0, offsetY) }
+                            .height(36.dp)
+                            .draggable(
+                                orientation = Orientation.Vertical,
+                                state = rememberDraggableState { delta ->
+                                    val targetFrac = ((offsetY + delta) / trackRangePx).coerceIn(0f, 1f)
+                                    val targetIdx = (targetFrac * (pages.size - 1)).roundToInt().coerceIn(0, pages.lastIndex)
+                                    scope.launch { listState.scrollToItem(targetIdx) }
+                                }
+                            )
+                            .clickable { showGridSheet = true }
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(start = 12.dp, end = 8.dp)
+                        ) {
+                            Text(
+                                badgeText,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.pillFg,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
             }
 
             // Adobe Acrobat Floating Circular Fill & Sign FAB
@@ -579,7 +691,7 @@ fun PdfPreviewScreen(
                 exit = fadeOut(),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = 84.dp)
+                    .padding(end = 16.dp, bottom = 84.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
             ) {
                 FloatingActionButton(
                     onClick = { onQuickEdit(PdfToolType.SIGN_PDF, pdfUri) },
@@ -603,7 +715,7 @@ fun PdfPreviewScreen(
             modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 6.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack) {
@@ -747,6 +859,7 @@ fun PdfPreviewScreen(
                 shadowElevation = 6.dp,
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             ) {
+                Box(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
                 when (viewerStyle) {
                     PdfViewerStyle.CAMSCANNER -> {
                         Row(
@@ -818,6 +931,7 @@ fun PdfPreviewScreen(
                         }
                     }
                     else -> Unit
+                }
                 }
             }
         }

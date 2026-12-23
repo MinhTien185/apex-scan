@@ -21,6 +21,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -459,20 +460,37 @@ fun HomeScreen(
 
         }
 
-        // Floating iOS 27 Liquid Glass Capsule with SLIDING WATER DROPLET INDICATOR
+        // Subtle bottom fade scrim so scrolled text fades cleanly behind the floating capsule
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(104.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.Transparent,
+                            (if (isDark) Color(0xFF0A111F) else Color(0xFFF1F5F9)).copy(alpha = 0.88f)
+                        )
+                    )
+                )
+        )
+
+        // Floating iOS 27 Liquid Glass Capsule with SOLID FROSTED OPACITY (zero text bleed-through!)
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 16.dp),
+                .navigationBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = liquidGlassFill(isDark),
-                border = BorderStroke(1.2.dp, liquidRimBrush(isDark, accent)),
-                shadowElevation = 12.dp,
+                color = if (isDark) Color(0xF2121A2B) else Color(0xF7FFFFFF),
+                border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.16f) else Color(0xFFE2E8F0)),
+                shadowElevation = 6.dp,
                 modifier = Modifier.weight(1f).height(62.dp)
             ) {
                 BoxWithConstraints(
