@@ -93,6 +93,16 @@ fun ApexScanApp() {
         scope.launch { snackbarHostState.showSnackbar(msg) }
     }
 
+    fun shareExportedFile(file: File, mimeType: String, chooserTitle: String) {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, chooserTitle))
+    }
+
     fun copyUriToTempFile(uri: Uri): File? = runCatching {
         val target = File(repository.pagesDir, "import_${System.currentTimeMillis()}_${uri.hashCode()}.jpg")
         context.contentResolver.openInputStream(uri)?.use { input ->
@@ -388,16 +398,6 @@ fun ApexScanApp() {
             PdfToolType.OCR_EXTRACT, PdfToolType.SCAN_QR -> ocrOrQrImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             else -> singlePdfPicker.launch(arrayOf("application/pdf"))
         }
-    }
-
-    fun shareExportedFile(file: File, mimeType: String, chooserTitle: String) {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = mimeType
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        context.startActivity(Intent.createChooser(intent, chooserTitle))
     }
 
     fun openGalleryPicker() {
