@@ -1,20 +1,22 @@
 package com.apexscan.pdf.ui.screens
 
+import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
-import androidx.compose.animation.AnimatedContent
+import android.view.WindowManager
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,45 +24,70 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.rounded.BrandingWatermark
+import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Compress
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Draw
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.ZoomIn
+import androidx.compose.material.icons.rounded.ZoomOut
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,6 +124,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+private data class ViewerPalette(
+    val barBg: Color,
+    val barFg: Color,
+    val stageTop: Color,
+    val stageBottom: Color,
+    val sheetBg: Color,
+    val sheetFg: Color,
+    val accent: Color,
+    val pillBg: Color,
+    val pillFg: Color,
+    val isDark: Boolean
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PdfPreviewScreen(
     document: ScanDocument,
@@ -108,37 +149,153 @@ fun PdfPreviewScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val accent = when (viewerStyle) {
-        PdfViewerStyle.IOS_QUICK_LOOK -> MaterialTheme.colorScheme.primary
-        PdfViewerStyle.GOOGLE_DRIVE -> Color(0xFF1A73E8)
-        PdfViewerStyle.MICROSOFT_WORD -> Color(0xFF185ABD)
-        PdfViewerStyle.ADOBE_ACROBAT -> Color(0xFFDC2626)
-        PdfViewerStyle.MINIMAL_ZEN -> MaterialTheme.colorScheme.primary
+    val systemDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+    var readerDark by remember(viewerStyle, systemDark) {
+        mutableStateOf(
+            when (viewerStyle) {
+                PdfViewerStyle.GOOGLE_DRIVE,
+                PdfViewerStyle.CAMSCANNER,
+                PdfViewerStyle.ADOBE_ACROBAT,
+                PdfViewerStyle.ONEDRIVE -> true
+                PdfViewerStyle.MICROSOFT_WORD,
+                PdfViewerStyle.WPS_OFFICE -> false
+                PdfViewerStyle.IOS_QUICK_LOOK -> systemDark
+            }
+        )
     }
-    val glassBg = when (viewerStyle) {
-        PdfViewerStyle.IOS_QUICK_LOOK -> if (isDark) Color(0xCC0F172A) else Color(0xCCF8FAFC)
-        PdfViewerStyle.GOOGLE_DRIVE -> if (isDark) Color(0xF0202124) else Color(0xF7FFFFFF)
-        PdfViewerStyle.MICROSOFT_WORD -> Color(0xF5185ABD)
-        PdfViewerStyle.ADOBE_ACROBAT -> Color(0xF5B91C1C)
-        PdfViewerStyle.MINIMAL_ZEN -> if (isDark) Color(0x99000000) else Color(0x99FFFFFF)
+    var wpsReadMode by remember(viewerStyle) { mutableStateOf(false) }
+    var keepScreenOn by remember { mutableStateOf(false) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
+    var showGridSheet by remember { mutableStateOf(false) }
+    var showMoreToolsSheet by remember { mutableStateOf(false) }
+
+    // Apply FLAG_KEEP_SCREEN_ON cleanly
+    DisposableEffect(keepScreenOn) {
+        val window = (context as? Activity)?.window
+        if (keepScreenOn) {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
-    val glassBorder = if (viewerStyle == PdfViewerStyle.IOS_QUICK_LOOK) {
-        if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.72f)
-    } else {
-        Color.White.copy(alpha = 0.22f)
+
+    // Fully synchronized per-app color palette
+    val palette = remember(viewerStyle, readerDark, wpsReadMode) {
+        when (viewerStyle) {
+            PdfViewerStyle.IOS_QUICK_LOOK -> if (readerDark) {
+                ViewerPalette(
+                    barBg = Color(0xD90F172A), barFg = Color.White,
+                    stageTop = Color(0xFF090D16), stageBottom = Color(0xFF131B2E),
+                    sheetBg = Color(0xFF1E293B), sheetFg = Color.White,
+                    accent = Color(0xFF38BDF8), pillBg = Color(0xCC1E293B), pillFg = Color.White, isDark = true
+                )
+            } else {
+                ViewerPalette(
+                    barBg = Color(0xEEF8FAFC), barFg = Color(0xFF0F172A),
+                    stageTop = Color(0xFFEEF2F7), stageBottom = Color(0xFFE2E8F0),
+                    sheetBg = Color.White, sheetFg = Color(0xFF0F172A),
+                    accent = Color(0xFF0284C7), pillBg = Color(0xF0FFFFFF), pillFg = Color(0xFF0F172A), isDark = false
+                )
+            }
+            PdfViewerStyle.GOOGLE_DRIVE -> if (readerDark) {
+                ViewerPalette(
+                    barBg = Color(0xFF1F1F1F), barFg = Color(0xFFE8EAED),
+                    stageTop = Color(0xFF121212), stageBottom = Color(0xFF181818),
+                    sheetBg = Color(0xFF28292C), sheetFg = Color(0xFFE8EAED),
+                    accent = Color(0xFF8AB4F8), pillBg = Color(0xD9303134), pillFg = Color(0xFFE8EAED), isDark = true
+                )
+            } else {
+                ViewerPalette(
+                    barBg = Color.White, barFg = Color(0xFF202124),
+                    stageTop = Color(0xFFF1F3F4), stageBottom = Color(0xFFE8EAED),
+                    sheetBg = Color.White, sheetFg = Color(0xFF202124),
+                    accent = Color(0xFF1A73E8), pillBg = Color(0xF2FFFFFF), pillFg = Color(0xFF202124), isDark = false
+                )
+            }
+            PdfViewerStyle.CAMSCANNER -> ViewerPalette(
+                barBg = if (readerDark) Color(0xFF1C1C1E) else Color.White,
+                barFg = if (readerDark) Color.White else Color(0xFF111827),
+                stageTop = if (readerDark) Color(0xFF0F0F11) else Color(0xFFF3F4F6),
+                stageBottom = if (readerDark) Color(0xFF161618) else Color(0xFFE5E7EB),
+                sheetBg = if (readerDark) Color(0xFF242428) else Color.White,
+                sheetFg = if (readerDark) Color.White else Color(0xFF111827),
+                accent = Color(0xFF10B981),
+                pillBg = if (readerDark) Color(0xCC27272A) else Color(0xEEFFFFFF),
+                pillFg = if (readerDark) Color.White else Color(0xFF111827),
+                isDark = readerDark
+            )
+            PdfViewerStyle.MICROSOFT_WORD -> ViewerPalette(
+                barBg = if (readerDark) Color(0xFF1B1B1D) else Color.White,
+                barFg = if (readerDark) Color.White else Color(0xFF185ABD),
+                stageTop = if (readerDark) Color(0xFF111113) else Color(0xFFF3F4F6),
+                stageBottom = if (readerDark) Color(0xFF18181B) else Color(0xFFE5E7EB),
+                sheetBg = if (readerDark) Color(0xFF252528) else Color.White,
+                sheetFg = if (readerDark) Color.White else Color(0xFF1F2937),
+                accent = Color(0xFF185ABD),
+                pillBg = if (readerDark) Color(0xE6252528) else Color(0xF5FFFFFF),
+                pillFg = if (readerDark) Color.White else Color(0xFF1F2937),
+                isDark = readerDark
+            )
+            PdfViewerStyle.ADOBE_ACROBAT -> ViewerPalette(
+                barBg = if (readerDark) Color(0xFF141414) else Color.White,
+                barFg = if (readerDark) Color.White else Color(0xFF18181B),
+                stageTop = if (readerDark) Color(0xFF0A0A0A) else Color(0xFFE5E7EB),
+                stageBottom = if (readerDark) Color(0xFF141414) else Color(0xFFD4D4D8),
+                sheetBg = if (readerDark) Color(0xFF1F1F22) else Color.White,
+                sheetFg = if (readerDark) Color.White else Color(0xFF18181B),
+                accent = Color(0xFFE11D48),
+                pillBg = if (readerDark) Color(0xD927272A) else Color(0xF0FFFFFF),
+                pillFg = if (readerDark) Color.White else Color(0xFF18181B),
+                isDark = readerDark
+            )
+            PdfViewerStyle.WPS_OFFICE -> {
+                val sepiaMode = wpsReadMode && !readerDark
+                ViewerPalette(
+                    barBg = if (readerDark) Color(0xFF1E1E20) else if (sepiaMode) Color(0xFFF6F1E7) else Color.White,
+                    barFg = if (readerDark) Color.White else Color(0xFF1F2937),
+                    stageTop = if (readerDark) Color(0xFF121214) else if (sepiaMode) Color(0xFFECE4D3) else Color(0xFFF3F4F6),
+                    stageBottom = if (readerDark) Color(0xFF18181A) else if (sepiaMode) Color(0xFFE5DAC4) else Color(0xFFE5E7EB),
+                    sheetBg = if (readerDark) Color(0xFF262629) else Color.White,
+                    sheetFg = if (readerDark) Color.White else Color(0xFF1F2937),
+                    accent = Color(0xFFEF4444),
+                    pillBg = if (readerDark) Color(0xD9262629) else Color(0xF2FFFFFF),
+                    pillFg = if (readerDark) Color.White else Color(0xFF1F2937),
+                    isDark = readerDark
+                )
+            }
+            PdfViewerStyle.ONEDRIVE -> ViewerPalette(
+                barBg = if (readerDark) Color(0xFF121212) else Color.White,
+                barFg = if (readerDark) Color.White else Color(0xFF111827),
+                stageTop = if (readerDark) Color(0xFF0A0A0A) else Color(0xFFF1F5F9),
+                stageBottom = if (readerDark) Color(0xFF121212) else Color(0xFFE2E8F0),
+                sheetBg = if (readerDark) Color(0xFF1E1E1E) else Color.White,
+                sheetFg = if (readerDark) Color.White else Color(0xFF111827),
+                accent = Color(0xFF2563EB),
+                pillBg = if (readerDark) Color(0xD9242424) else Color(0xF0FFFFFF),
+                pillFg = if (readerDark) Color.White else Color(0xFF111827),
+                isDark = readerDark
+            )
+        }
     }
-    val stageBrush = when (viewerStyle) {
-        PdfViewerStyle.IOS_QUICK_LOOK -> if (isDark) Brush.verticalGradient(listOf(Color(0xFF070D19), Color(0xFF0F172A))) else Brush.verticalGradient(listOf(Color(0xFFEAF0F7), Color(0xFFDDE6F1)))
-        PdfViewerStyle.GOOGLE_DRIVE -> if (isDark) Brush.verticalGradient(listOf(Color(0xFF17171A), Color(0xFF202124))) else Brush.verticalGradient(listOf(Color(0xFFF1F3F4), Color(0xFFE8EAED)))
-        PdfViewerStyle.MICROSOFT_WORD -> if (isDark) Brush.verticalGradient(listOf(Color(0xFF0D1B2A), Color(0xFF132238))) else Brush.verticalGradient(listOf(Color(0xFFE6EEF8), Color(0xFFD9E5F4)))
-        PdfViewerStyle.ADOBE_ACROBAT -> Brush.verticalGradient(listOf(Color(0xFF1A1A1A), Color(0xFF2A2A2A)))
-        PdfViewerStyle.MINIMAL_ZEN -> if (isDark) Brush.verticalGradient(listOf(Color(0xFF000000), Color(0xFF0B0B0F))) else Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF5F5F7)))
-    }
+
+    val stageBrush = Brush.verticalGradient(listOf(palette.stageTop, palette.stageBottom))
 
     val pages = remember { mutableStateListOf<Bitmap>() }
     val thumbs = remember { mutableStateListOf<Bitmap>() }
-    var activePageIdx by remember { mutableIntStateOf(0) }
+    val listState = rememberLazyListState()
+    val activePageIdx by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            if (info.visibleItemsInfo.isEmpty()) 0
+            else {
+                val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
+                info.visibleItemsInfo.minByOrNull { kotlin.math.abs((it.offset + it.size / 2) - center) }?.index ?: 0
+            }
+        }
+    }
+
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
 
@@ -149,9 +306,9 @@ fun PdfPreviewScreen(
     var passwordError by remember { mutableStateOf<String?>(null) }
     var decryptedTempFile by remember { mutableStateOf<File?>(null) }
 
+    // Continuous vertical pinch-to-zoom & pan state
     var scale by remember { mutableFloatStateOf(1f) }
     var offsetX by remember { mutableFloatStateOf(0f) }
-    var offsetY by remember { mutableFloatStateOf(0f) }
 
     fun renderPdfFile(file: File): Pair<List<Bitmap>, List<Bitmap>> {
         val rendered = mutableListOf<Bitmap>()
@@ -167,9 +324,8 @@ fun PdfPreviewScreen(
                         Canvas(bmp).drawColor(AndroidColor.WHITE)
                         page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                         rendered.add(bmp)
-
-                        val tw = 112
-                        val th = ((page.height.toFloat() / page.width.coerceAtLeast(1)) * tw).toInt().coerceIn(90, 180)
+                        val tw = 160
+                        val th = ((page.height.toFloat() / page.width.coerceAtLeast(1)) * tw).toInt().coerceIn(120, 260)
                         renderedThumbs.add(Bitmap.createScaledBitmap(bmp, tw, th, true))
                     }
                 }
@@ -201,13 +357,9 @@ fun PdfPreviewScreen(
             }.onSuccess { (tempFile, fullList, thumbList) ->
                 decryptedTempFile?.delete()
                 decryptedTempFile = tempFile
-                pages.clear()
-                thumbs.clear()
-                pages.addAll(fullList)
-                thumbs.addAll(thumbList)
-                needsPassword = false
-                passwordError = null
-                isLoading = false
+                pages.clear(); thumbs.clear()
+                pages.addAll(fullList); thumbs.addAll(thumbList)
+                needsPassword = false; passwordError = null; isLoading = false
             }.onFailure { err ->
                 isLoading = false
                 passwordError = if (err is InvalidPasswordException || (err.message?.contains("password", ignoreCase = true) == true)) {
@@ -219,20 +371,11 @@ fun PdfPreviewScreen(
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            decryptedTempFile?.delete()
-        }
-    }
+    DisposableEffect(Unit) { onDispose { decryptedTempFile?.delete() } }
 
     LaunchedEffect(document.pdfPath) {
-        isLoading = true
-        loadError = null
-        needsPassword = false
-        passwordError = null
-        pages.clear()
-        thumbs.clear()
-        activePageIdx = 0
+        isLoading = true; loadError = null; needsPassword = false; passwordError = null
+        pages.clear(); thumbs.clear(); scale = 1f; offsetX = 0f
         runCatching {
             withContext(Dispatchers.IO) {
                 val file = File(document.pdfPath)
@@ -240,14 +383,11 @@ fun PdfPreviewScreen(
                 renderPdfFile(file)
             }
         }.onSuccess { (fullList, thumbList) ->
-            pages.addAll(fullList)
-            thumbs.addAll(thumbList)
-            isLoading = false
+            pages.addAll(fullList); thumbs.addAll(thumbList); isLoading = false
         }.onFailure { err ->
             val msg = err.localizedMessage ?: err.message ?: ""
             if (err is SecurityException || msg.contains("password", ignoreCase = true)) {
-                needsPassword = true
-                loadError = null
+                needsPassword = true; loadError = null
             } else {
                 loadError = msg
             }
@@ -255,30 +395,35 @@ fun PdfPreviewScreen(
         }
     }
 
-    LaunchedEffect(activePageIdx) {
-        scale = 1f
-        offsetX = 0f
-        offsetY = 0f
+    val activeFile = decryptedTempFile ?: File(document.pdfPath)
+    val pdfUri = remember(activeFile.absolutePath) { Uri.fromFile(activeFile) }
+
+    val hasBottomBar = viewerStyle in setOf(
+        PdfViewerStyle.CAMSCANNER,
+        PdfViewerStyle.WPS_OFFICE,
+        PdfViewerStyle.ADOBE_ACROBAT,
+        PdfViewerStyle.IOS_QUICK_LOOK
+    )
+    val bottomContentPad = when (viewerStyle) {
+        PdfViewerStyle.IOS_QUICK_LOOK -> 96.dp
+        PdfViewerStyle.CAMSCANNER, PdfViewerStyle.WPS_OFFICE, PdfViewerStyle.ADOBE_ACROBAT -> 76.dp
+        PdfViewerStyle.GOOGLE_DRIVE, PdfViewerStyle.MICROSOFT_WORD, PdfViewerStyle.ONEDRIVE -> 56.dp
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(stageBrush)
-    ) {
+    Box(modifier = Modifier.fillMaxSize().background(stageBrush)) {
         if (isLoading) {
-            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = accent)
+            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = palette.accent)
         } else if (needsPassword) {
-            // Sleek Liquid Glass Password Prompt!
+            // Solid, high-contrast Password Unlock Card (retaining v3.4.0 readability fix)
+            val cardBg = if (palette.isDark) Color(0xFF1E293B) else Color.White
+            val cardFg = if (palette.isDark) Color.White else Color(0xFF0F172A)
+            val btnBg = Color(0xFF0EA5E9)
             Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = glassBg,
-                border = BorderStroke(1.dp, glassBorder),
-                shadowElevation = 10.dp,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
+                shape = RoundedCornerShape(24.dp),
+                color = cardBg,
+                border = BorderStroke(1.dp, if (palette.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFFE2E8F0)),
+                shadowElevation = 4.dp,
+                modifier = Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 24.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(24.dp),
@@ -286,26 +431,13 @@ fun PdfPreviewScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .background(accent.copy(alpha = 0.18f)),
+                        modifier = Modifier.size(56.dp).clip(CircleShape).background(btnBg.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Lock, contentDescription = null, tint = accent, modifier = Modifier.size(28.dp))
+                        Icon(Icons.Rounded.Lock, contentDescription = null, tint = btnBg, modifier = Modifier.size(28.dp))
                     }
-                    Text(
-                        text = stringResource(R.string.pdf_password_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = stringResource(R.string.pdf_password_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
+                    Text(stringResource(R.string.pdf_password_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = cardFg, textAlign = TextAlign.Center)
+                    Text(stringResource(R.string.pdf_password_desc), style = MaterialTheme.typography.bodySmall, color = cardFg.copy(alpha = 0.68f), textAlign = TextAlign.Center)
                     OutlinedTextField(
                         value = passwordInput,
                         onValueChange = { passwordInput = it; passwordError = null },
@@ -314,216 +446,471 @@ fun PdfPreviewScreen(
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                Icon(
-                                    if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                    contentDescription = null
-                                )
+                                Icon(if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, contentDescription = null, tint = cardFg.copy(alpha = 0.7f))
                             }
                         },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = cardFg,
+                            unfocusedTextColor = cardFg,
+                            focusedBorderColor = btnBg,
+                            unfocusedBorderColor = cardFg.copy(alpha = 0.28f),
+                            focusedLabelColor = btnBg,
+                            unfocusedLabelColor = cardFg.copy(alpha = 0.65f)
+                        ),
                         isError = passwordError != null,
                         supportingText = passwordError?.let { msg -> { Text(msg, color = Color(0xFFEF4444)) } },
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                     Button(
                         onClick = { tryUnlock(passwordInput) },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color(0xFF042F2E)),
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = btnBg, contentColor = Color.White),
+                        modifier = Modifier.fillMaxWidth().height(50.dp)
                     ) {
-                        Icon(Icons.Rounded.LockOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.LockOpen, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.pdf_password_unlock), fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.pdf_password_unlock), fontWeight = FontWeight.Bold, color = Color.White)
                     }
                 }
             }
         } else if (loadError != null || pages.isEmpty()) {
-            Text(
-                text = loadError ?: stringResource(R.string.tool_error, "Empty PDF"),
-                modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                color = MaterialTheme.colorScheme.onBackground
-            )
+            Text(loadError ?: stringResource(R.string.tool_error, "Empty PDF"), modifier = Modifier.align(Alignment.Center).padding(24.dp), color = palette.barFg)
         } else {
-            Box(
+            // CONTINUOUS VERTICAL SCROLL PDF STAGE (matching all 6 sample videos!)
+            val hPad = if (viewerStyle == PdfViewerStyle.WPS_OFFICE && wpsReadMode) 2.dp else 10.dp
+            val pageGap = if (viewerStyle == PdfViewerStyle.GOOGLE_DRIVE || viewerStyle == PdfViewerStyle.ONEDRIVE) 12.dp else 10.dp
+
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(top = 68.dp, bottom = bottomContentPad, start = hPad, end = hPad),
+                verticalArrangement = Arrangement.spacedBy(pageGap),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = 74.dp, bottom = 152.dp, start = 14.dp, end = 14.dp)
-                    .pointerInput(activePageIdx) {
-                        var pageSwipeAccum = 0f
-                        detectTransformGestures { _, pan, zoom, _ ->
-                            val newScale = (scale * zoom).coerceIn(1f, 4f)
-                            scale = newScale
-                            if (newScale > 1.05f) {
-                                offsetX += pan.x
-                                offsetY += pan.y
-                                pageSwipeAccum = 0f
-                            } else {
-                                offsetX = 0f
-                                offsetY = 0f
-                                pageSwipeAccum += pan.x
-                                if (pageSwipeAccum < -120f && activePageIdx < pages.lastIndex) {
-                                    activePageIdx += 1
-                                    pageSwipeAccum = 0f
-                                } else if (pageSwipeAccum > 120f && activePageIdx > 0) {
-                                    activePageIdx -= 1
-                                    pageSwipeAccum = 0f
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onDoubleTap = {
+                                if (scale > 1.05f) {
+                                    scale = 1f; offsetX = 0f
+                                } else {
+                                    scale = 2.0f
                                 }
                             }
-                        }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                AnimatedContent(
-                    targetState = activePageIdx,
-                    transitionSpec = { fadeIn().togetherWith(fadeOut()) },
-                    label = "pdf_page_switch"
-                ) { idx ->
-                    val bmp = pages.getOrNull(idx)
-                    if (bmp != null) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            shadowElevation = 12.dp,
-                            color = Color.White,
-                            modifier = Modifier.graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
-                                translationX = offsetX
-                                translationY = offsetY
+                        )
+                    }
+                    .pointerInput(Unit) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            val newScale = (scale * zoom).coerceIn(1f, 3.5f)
+                            scale = newScale
+                            offsetX = if (newScale > 1.05f) {
+                                (offsetX + pan.x).coerceIn(-600f, 600f)
+                            } else {
+                                0f
                             }
-                        ) {
-                            Image(
-                                bitmap = bmp.asImageBitmap(),
-                                contentDescription = null,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize()
-                            )
                         }
+                    }
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offsetX
+                    }
+            ) {
+                itemsIndexed(pages) { _, bmp ->
+                    val ratio = (bmp.width.toFloat() / bmp.height.coerceAtLeast(1)).coerceIn(0.45f, 2.2f)
+                    Surface(
+                        shape = RoundedCornerShape(if (viewerStyle == PdfViewerStyle.WPS_OFFICE && wpsReadMode) 2.dp else 6.dp),
+                        shadowElevation = if (palette.isDark) 3.dp else 4.dp,
+                        color = Color.White,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(ratio)
+                    ) {
+                        Image(
+                            bitmap = bmp.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                 }
             }
-        }
 
-        // Top Floating Bar
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Surface(shape = CircleShape, color = glassBg, border = BorderStroke(1.dp, glassBorder), shadowElevation = 6.dp) {
-                IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
-                }
+            // Floating Page Badge styled & positioned per reference video
+            val badgeText = when (viewerStyle) {
+                PdfViewerStyle.MICROSOFT_WORD -> stringResource(R.string.viewer_page_of, activePageIdx + 1, pages.size)
+                else -> "${activePageIdx + 1}/${pages.size}"
+            }
+            val badgeAlign = when (viewerStyle) {
+                PdfViewerStyle.MICROSOFT_WORD,
+                PdfViewerStyle.ONEDRIVE -> Alignment.BottomCenter
+                PdfViewerStyle.IOS_QUICK_LOOK -> Alignment.TopStart
+                else -> Alignment.CenterEnd
+            }
+            val badgeTopPad = if (viewerStyle == PdfViewerStyle.IOS_QUICK_LOOK) 72.dp else 0.dp
+            val badgeStartPad = if (viewerStyle == PdfViewerStyle.IOS_QUICK_LOOK) 14.dp else 0.dp
+            val badgeEndPad = if (badgeAlign == Alignment.CenterEnd) 12.dp else 0.dp
+            val badgeBottomPad = when (viewerStyle) {
+                PdfViewerStyle.MICROSOFT_WORD, PdfViewerStyle.ONEDRIVE -> 24.dp
+                else -> 0.dp
             }
 
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = glassBg,
-                border = BorderStroke(1.dp, glassBorder),
-                shadowElevation = 6.dp,
-                modifier = Modifier.weight(1f).height(44.dp)
+                color = palette.pillBg,
+                border = BorderStroke(1.dp, palette.barFg.copy(alpha = 0.14f)),
+                shadowElevation = 4.dp,
+                modifier = Modifier
+                    .align(badgeAlign)
+                    .padding(top = badgeTopPad, start = badgeStartPad, end = badgeEndPad, bottom = badgeBottomPad)
+                    .clickable { showGridSheet = true }
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = document.title,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (pages.isNotEmpty()) {
-                        Spacer(Modifier.width(8.dp))
-                        Surface(shape = RoundedCornerShape(999.dp), color = accent.copy(alpha = 0.18f)) {
-                            Text(
-                                text = "${activePageIdx + 1}/${pages.size}",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = accent,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-                }
+                Text(
+                    badgeText,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.pillFg,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
             }
 
-            Surface(shape = CircleShape, color = glassBg, border = BorderStroke(1.dp, glassBorder), shadowElevation = 6.dp) {
-                Row {
-                    IconButton(onClick = onShare, modifier = Modifier.size(44.dp)) {
-                        Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(20.dp))
+            // Adobe Acrobat Floating Circular Fill & Sign FAB
+            AnimatedVisibility(
+                visible = viewerStyle == PdfViewerStyle.ADOBE_ACROBAT,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 84.dp)
+            ) {
+                FloatingActionButton(
+                    onClick = { onQuickEdit(PdfToolType.SIGN_PDF, pdfUri) },
+                    shape = CircleShape,
+                    containerColor = Color(0xFFE11D48),
+                    contentColor = Color.White,
+                    modifier = Modifier.size(56.dp)
+                ) {
+                    Icon(Icons.Rounded.Draw, contentDescription = stringResource(R.string.tool_sign_short), modifier = Modifier.size(24.dp))
+                }
+            }
+        }
+
+        // TOP BAR — Customized per app style!
+        Surface(
+            color = palette.barBg,
+            shadowElevation = if (palette.isDark) 0.dp else 2.dp,
+            border = if (viewerStyle == PdfViewerStyle.MICROSOFT_WORD && !palette.isDark) {
+                BorderStroke(0.5.dp, Color(0xFFE5E7EB))
+            } else null,
+            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = palette.barFg)
+                }
+
+                if (viewerStyle == PdfViewerStyle.WPS_OFFICE) {
+                    // WPS Signature "PDF | Chế độ đọc" pill toggle
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = palette.barFg.copy(alpha = 0.08f)
+                        ) {
+                            Row(modifier = Modifier.padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                WpsModeChip(
+                                    label = stringResource(R.string.viewer_mode_pdf),
+                                    selected = !wpsReadMode,
+                                    accent = palette.accent,
+                                    fg = palette.barFg,
+                                    onClick = { wpsReadMode = false }
+                                )
+                                WpsModeChip(
+                                    label = stringResource(R.string.viewer_mode_read),
+                                    selected = wpsReadMode,
+                                    accent = palette.accent,
+                                    fg = palette.barFg,
+                                    onClick = { wpsReadMode = true }
+                                )
+                            }
+                        }
                     }
-                    IconButton(onClick = onOpenExternal, modifier = Modifier.size(44.dp)) {
-                        Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(20.dp))
+                } else {
+                    Text(
+                        text = document.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.barFg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
+                    )
+                }
+
+                if (!needsPassword && pages.isNotEmpty() && viewerStyle != PdfViewerStyle.ONEDRIVE) {
+                    IconButton(onClick = { showGridSheet = true }) {
+                        Icon(Icons.Rounded.GridView, contentDescription = null, tint = palette.barFg)
+                    }
+                }
+
+                if (viewerStyle != PdfViewerStyle.CAMSCANNER) {
+                    IconButton(onClick = onShare) {
+                        Icon(Icons.Rounded.Share, contentDescription = null, tint = palette.barFg)
+                    }
+                }
+
+                Box {
+                    IconButton(onClick = { showOverflowMenu = true }) {
+                        Icon(Icons.Rounded.MoreVert, contentDescription = null, tint = palette.barFg)
+                    }
+                    val menuColors = MenuDefaults.itemColors(
+                        textColor = palette.sheetFg,
+                        leadingIconColor = palette.sheetFg.copy(alpha = 0.85f),
+                        trailingIconColor = palette.sheetFg
+                    )
+                    DropdownMenu(
+                        expanded = showOverflowMenu,
+                        onDismissRequest = { showOverflowMenu = false },
+                        containerColor = palette.sheetBg
+                    ) {
+                        if (!hasBottomBar) {
+                            DropdownMenuItem(
+                                colors = menuColors,
+                                text = { Text(stringResource(R.string.tool_sign_pdf)) },
+                                leadingIcon = { Icon(Icons.Rounded.Draw, null, tint = palette.accent) },
+                                onClick = { showOverflowMenu = false; onQuickEdit(PdfToolType.SIGN_PDF, pdfUri) }
+                            )
+                            DropdownMenuItem(
+                                colors = menuColors,
+                                text = { Text(stringResource(R.string.tool_to_word)) },
+                                leadingIcon = { Icon(Icons.Rounded.Description, null) },
+                                onClick = { showOverflowMenu = false; onQuickEdit(PdfToolType.EXPORT_WORD, pdfUri) }
+                            )
+                            DropdownMenuItem(
+                                colors = menuColors,
+                                text = { Text(stringResource(R.string.viewer_more_tools)) },
+                                leadingIcon = { Icon(Icons.Rounded.GridView, null) },
+                                onClick = { showOverflowMenu = false; showMoreToolsSheet = true }
+                            )
+                            HorizontalDivider(color = palette.sheetFg.copy(alpha = 0.12f))
+                        }
+                        DropdownMenuItem(
+                            colors = menuColors,
+                            text = { Text(stringResource(R.string.viewer_zoom_in)) },
+                            leadingIcon = { Icon(Icons.Rounded.ZoomIn, null) },
+                            onClick = { scale = (scale + 0.5f).coerceAtMost(3.5f); showOverflowMenu = false }
+                        )
+                        DropdownMenuItem(
+                            colors = menuColors,
+                            text = { Text(stringResource(R.string.viewer_zoom_out)) },
+                            leadingIcon = { Icon(Icons.Rounded.ZoomOut, null) },
+                            onClick = { scale = (scale - 0.5f).coerceAtLeast(1f); if (scale == 1f) offsetX = 0f; showOverflowMenu = false }
+                        )
+                        DropdownMenuItem(
+                            colors = menuColors,
+                            text = {
+                                Text(
+                                    stringResource(R.string.viewer_toggle_theme) + " (" +
+                                        stringResource(if (readerDark) R.string.viewer_theme_dark else R.string.viewer_theme_light) + ")"
+                                )
+                            },
+                            leadingIcon = { Icon(Icons.Rounded.Brightness6, null) },
+                            onClick = { readerDark = !readerDark; showOverflowMenu = false }
+                        )
+                        DropdownMenuItem(
+                            colors = menuColors,
+                            text = { Text(stringResource(R.string.viewer_keep_screen_on)) },
+                            trailingIcon = { Switch(checked = keepScreenOn, onCheckedChange = { keepScreenOn = it }) },
+                            onClick = { keepScreenOn = !keepScreenOn }
+                        )
+                        DropdownMenuItem(
+                            colors = menuColors,
+                            text = { Text(stringResource(R.string.tool_print)) },
+                            leadingIcon = { Icon(Icons.Rounded.Print, null) },
+                            onClick = { onQuickEdit(PdfToolType.PRINT_PDF, pdfUri); showOverflowMenu = false }
+                        )
+                        DropdownMenuItem(
+                            colors = menuColors,
+                            text = { Text(stringResource(R.string.viewer_open_external)) },
+                            leadingIcon = { Icon(Icons.Rounded.OpenInNew, null) },
+                            onClick = { onOpenExternal(); showOverflowMenu = false }
+                        )
                     }
                 }
             }
         }
 
-        // Bottom Thumbnail Scrubber + Quick Edit Capsule (shown when unlocked)
-        if (!needsPassword && pages.isNotEmpty()) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(bottom = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+        // BOTTOM BAR — Distinct per-app layout matching the 6 sample videos!
+        if (!needsPassword && pages.isNotEmpty() && hasBottomBar) {
+            Surface(
+                color = palette.barBg,
+                shadowElevation = 6.dp,
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             ) {
-                if (thumbs.size > 1) {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = glassBg,
-                        border = BorderStroke(1.dp, glassBorder),
-                        shadowElevation = 6.dp,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    ) {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                when (viewerStyle) {
+                    PdfViewerStyle.CAMSCANNER -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceAround,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            itemsIndexed(thumbs) { index, thumb ->
-                                val selected = index == activePageIdx
-                                Image(
-                                    bitmap = thumb.asImageBitmap(),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .size(width = if (selected) 36.dp else 30.dp, height = if (selected) 48.dp else 40.dp)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .border(if (selected) 2.dp else 1.dp, if (selected) accent else Color.White.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
-                                        .clickable { activePageIdx = index }
-                                )
+                            ViewerBottomAction(Icons.Rounded.Draw, stringResource(R.string.tool_sign_short), palette.accent, palette.barFg) { onQuickEdit(PdfToolType.SIGN_PDF, pdfUri) }
+                            ViewerBottomAction(Icons.Rounded.Compress, stringResource(R.string.tool_compress), palette.barFg, palette.barFg) { onQuickEdit(PdfToolType.COMPRESS, pdfUri) }
+                            ViewerBottomAction(Icons.Rounded.Share, stringResource(R.string.action_share), palette.barFg, palette.barFg) { onShare() }
+                            ViewerBottomAction(Icons.Rounded.Description, stringResource(R.string.tool_to_word), Color(0xFF3B82F6), palette.barFg) { onQuickEdit(PdfToolType.EXPORT_WORD, pdfUri) }
+                            ViewerBottomAction(Icons.Rounded.MoreVert, stringResource(R.string.viewer_more), palette.barFg, palette.barFg) { showMoreToolsSheet = true }
+                        }
+                    }
+                    PdfViewerStyle.WPS_OFFICE -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceAround,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ViewerBottomAction(Icons.Rounded.GridView, stringResource(R.string.viewer_more_tools), palette.accent, palette.barFg) { showMoreToolsSheet = true }
+                            ViewerBottomAction(Icons.Rounded.Draw, stringResource(R.string.tool_sign_short), palette.barFg, palette.barFg) { onQuickEdit(PdfToolType.SIGN_PDF, pdfUri) }
+                            ViewerBottomAction(Icons.Rounded.BrandingWatermark, stringResource(R.string.tool_logo_short), palette.barFg, palette.barFg) { onQuickEdit(PdfToolType.ADD_LOGO_WATERMARK, pdfUri) }
+                            ViewerBottomAction(Icons.Rounded.Share, stringResource(R.string.action_share), palette.barFg, palette.barFg) { onShare() }
+                        }
+                    }
+                    PdfViewerStyle.ADOBE_ACROBAT -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceAround,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ViewerBottomAction(Icons.Rounded.GridView, stringResource(R.string.viewer_more), palette.accent, palette.barFg) { showMoreToolsSheet = true }
+                            ViewerBottomAction(Icons.Rounded.Description, stringResource(R.string.tool_to_word), palette.barFg, palette.barFg) { onQuickEdit(PdfToolType.EXPORT_WORD, pdfUri) }
+                            ViewerBottomAction(Icons.Rounded.Compress, stringResource(R.string.tool_compress), palette.barFg, palette.barFg) { onQuickEdit(PdfToolType.COMPRESS, pdfUri) }
+                            ViewerBottomAction(Icons.Rounded.Print, stringResource(R.string.tool_print), palette.barFg, palette.barFg) { onQuickEdit(PdfToolType.PRINT_PDF, pdfUri) }
+                        }
+                    }
+                    PdfViewerStyle.IOS_QUICK_LOOK -> {
+                        Column(modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp)) {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                itemsIndexed(thumbs) { idx, thumb ->
+                                    val sel = idx == activePageIdx
+                                    Image(
+                                        bitmap = thumb.asImageBitmap(),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(width = if (sel) 36.dp else 30.dp, height = 46.dp)
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .border(if (sel) 2.dp else 0.5.dp, if (sel) palette.accent else palette.barFg.copy(alpha = 0.25f), RoundedCornerShape(5.dp))
+                                            .clickable { scope.launch { listState.animateScrollToItem(idx) } }
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(top = 6.dp, start = 8.dp, end = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceAround
+                            ) {
+                                ViewerBottomAction(Icons.Rounded.Draw, stringResource(R.string.tool_sign_short), palette.accent, palette.barFg) { onQuickEdit(PdfToolType.SIGN_PDF, pdfUri) }
+                                ViewerBottomAction(Icons.Rounded.BrandingWatermark, stringResource(R.string.tool_logo_short), palette.barFg, palette.barFg) { onQuickEdit(PdfToolType.ADD_LOGO_WATERMARK, pdfUri) }
+                                ViewerBottomAction(Icons.Rounded.Compress, stringResource(R.string.tool_compress), palette.barFg, palette.barFg) { onQuickEdit(PdfToolType.COMPRESS, pdfUri) }
+                                ViewerBottomAction(Icons.Rounded.MoreVert, stringResource(R.string.viewer_more), palette.barFg, palette.barFg) { showMoreToolsSheet = true }
                             }
                         }
                     }
+                    else -> Unit
                 }
+            }
+        }
 
-                val activeFile = decryptedTempFile ?: File(document.pdfPath)
-                val pdfUri = remember(activeFile.absolutePath) { Uri.fromFile(activeFile) }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = glassBg,
-                    border = BorderStroke(1.dp, glassBorder),
-                    shadowElevation = 10.dp,
-                    modifier = Modifier.padding(horizontal = 14.dp)
+        // All Pages Grid Overview Sheet (themed to active viewer palette!)
+        if (showGridSheet) {
+            ModalBottomSheet(
+                onDismissRequest = { showGridSheet = false },
+                containerColor = palette.sheetBg,
+                contentColor = palette.sheetFg,
+                dragHandle = { BottomSheetDefaults.DragHandle(color = palette.sheetFg.copy(alpha = 0.28f)) }
+            ) {
+                Text(
+                    "${document.title} (${pages.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.sheetFg,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.height(420.dp)
                 ) {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        item { QuickLookAction(Icons.Rounded.Draw, stringResource(R.string.tool_sign_short), accent) { onQuickEdit(PdfToolType.SIGN_PDF, pdfUri) } }
-                        item { QuickLookAction(Icons.Rounded.BrandingWatermark, stringResource(R.string.tool_logo_short), accent) { onQuickEdit(PdfToolType.ADD_LOGO_WATERMARK, pdfUri) } }
-                        item { QuickLookAction(Icons.Rounded.Compress, stringResource(R.string.tool_compress), accent) { onQuickEdit(PdfToolType.COMPRESS, pdfUri) } }
-                        item { QuickLookAction(Icons.AutoMirrored.Rounded.CallSplit, stringResource(R.string.tool_split), accent) { onQuickEdit(PdfToolType.SPLIT, pdfUri) } }
-                        item { QuickLookAction(Icons.Rounded.CleaningServices, stringResource(R.string.tool_stamp_short), accent) { onQuickEdit(PdfToolType.REMOVE_STAMP, pdfUri) } }
-                        item { QuickLookAction(Icons.Rounded.Lock, stringResource(R.string.tool_lock_pdf), accent) { onQuickEdit(PdfToolType.LOCK_PDF, pdfUri) } }
-                        item { QuickLookAction(Icons.Rounded.Print, stringResource(R.string.tool_print), accent) { onQuickEdit(PdfToolType.PRINT_PDF, pdfUri) } }
+                    itemsIndexed(thumbs) { index, thumb ->
+                        val sel = index == activePageIdx
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Image(
+                                bitmap = thumb.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(0.72f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .border(if (sel) 2.5.dp else 1.dp, if (sel) palette.accent else palette.sheetFg.copy(alpha = 0.22f), RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        showGridSheet = false
+                                        scope.launch { listState.animateScrollToItem(index) }
+                                    }
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "${index + 1}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (sel) palette.accent else palette.sheetFg,
+                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Categorized More Tools Sheet (matching Adobe / WPS / CamScanner, themed!)
+        if (showMoreToolsSheet) {
+            ModalBottomSheet(
+                onDismissRequest = { showMoreToolsSheet = false },
+                containerColor = palette.sheetBg,
+                contentColor = palette.sheetFg,
+                dragHandle = { BottomSheetDefaults.DragHandle(color = palette.sheetFg.copy(alpha = 0.28f)) }
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(stringResource(R.string.viewer_more_tools), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = palette.sheetFg)
+
+                    ToolSectionLabel(stringResource(R.string.viewer_section_edit), palette.sheetFg)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        ViewerBottomAction(Icons.Rounded.Draw, stringResource(R.string.tool_sign_short), palette.accent, palette.sheetFg) { showMoreToolsSheet = false; onQuickEdit(PdfToolType.SIGN_PDF, pdfUri) }
+                        ViewerBottomAction(Icons.Rounded.BrandingWatermark, stringResource(R.string.tool_logo_short), palette.accent, palette.sheetFg) { showMoreToolsSheet = false; onQuickEdit(PdfToolType.ADD_LOGO_WATERMARK, pdfUri) }
+                        ViewerBottomAction(Icons.Rounded.CleaningServices, stringResource(R.string.tool_stamp_short), palette.accent, palette.sheetFg) { showMoreToolsSheet = false; onQuickEdit(PdfToolType.REMOVE_STAMP, pdfUri) }
+                        ViewerBottomAction(Icons.AutoMirrored.Rounded.CallSplit, stringResource(R.string.tool_split), palette.accent, palette.sheetFg) { showMoreToolsSheet = false; onQuickEdit(PdfToolType.SPLIT, pdfUri) }
+                    }
+
+                    HorizontalDivider(color = palette.sheetFg.copy(alpha = 0.1f))
+                    ToolSectionLabel(stringResource(R.string.viewer_section_convert), palette.sheetFg)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        ViewerBottomAction(Icons.Rounded.Description, stringResource(R.string.tool_to_word), Color(0xFF3B82F6), palette.sheetFg) { showMoreToolsSheet = false; onQuickEdit(PdfToolType.EXPORT_WORD, pdfUri) }
+                        ViewerBottomAction(Icons.Rounded.TableChart, stringResource(R.string.tool_to_excel), Color(0xFF10B981), palette.sheetFg) { showMoreToolsSheet = false; onQuickEdit(PdfToolType.EXPORT_EXCEL, pdfUri) }
+                        ViewerBottomAction(Icons.Rounded.DocumentScanner, stringResource(R.string.tool_ocr), palette.accent, palette.sheetFg) { showMoreToolsSheet = false; onQuickEdit(PdfToolType.OCR_EXTRACT, pdfUri) }
+                        ViewerBottomAction(Icons.Rounded.Image, stringResource(R.string.tool_pdf_to_img), palette.accent, palette.sheetFg) { showMoreToolsSheet = false; onQuickEdit(PdfToolType.PDF_TO_IMAGES, pdfUri) }
+                    }
+
+                    HorizontalDivider(color = palette.sheetFg.copy(alpha = 0.1f))
+                    ToolSectionLabel(stringResource(R.string.viewer_section_security), palette.sheetFg)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                        ViewerBottomAction(Icons.Rounded.Compress, stringResource(R.string.tool_compress), palette.accent, palette.sheetFg) { showMoreToolsSheet = false; onQuickEdit(PdfToolType.COMPRESS, pdfUri) }
+                        ViewerBottomAction(Icons.Rounded.Lock, stringResource(R.string.tool_lock_pdf), palette.accent, palette.sheetFg) { showMoreToolsSheet = false; onQuickEdit(PdfToolType.LOCK_PDF, pdfUri) }
+                        ViewerBottomAction(Icons.Rounded.Print, stringResource(R.string.tool_print), palette.accent, palette.sheetFg) { showMoreToolsSheet = false; onQuickEdit(PdfToolType.PRINT_PDF, pdfUri) }
                     }
                 }
             }
@@ -532,16 +919,43 @@ fun PdfPreviewScreen(
 }
 
 @Composable
-private fun QuickLookAction(icon: ImageVector, label: String, accent: Color, onClick: () -> Unit) {
+private fun WpsModeChip(label: String, selected: Boolean, accent: Color, fg: Color, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = if (selected) accent else Color.Transparent,
+        modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(onClick = onClick)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) Color.White else fg.copy(alpha = 0.72f),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+        )
+    }
+}
+
+@Composable
+private fun ToolSectionLabel(text: String, color: Color) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = color.copy(alpha = 0.65f)
+    )
+}
+
+@Composable
+private fun ViewerBottomAction(icon: ImageVector, label: String, iconTint: Color, textTint: Color, onClick: () -> Unit) {
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = label, tint = iconTint, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(2.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = textTint, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

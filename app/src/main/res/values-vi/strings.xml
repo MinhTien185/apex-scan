@@ -242,4 +242,23 @@
     <string name="viewer_word">MS Word</string>
     <string name="viewer_adobe">Adobe PDF</string>
     <string name="viewer_minimal">Tối giản</string>
+    <string name="viewer_camscanner">CamScanner</string>
+    <string name="viewer_wps">WPS Office</string>
+    <string name="viewer_onedrive">OneDrive</string>
+    <string name="viewer_zoom_in">Phóng to</string>
+    <string name="viewer_zoom_out">Thu nhỏ</string>
+    <string name="viewer_toggle_theme">Đổi nền Sáng / Tối</string>
+    <string name="viewer_keep_screen_on">Luôn bật màn hình</string>
+    <string name="viewer_open_external">Mở bằng...</string>
+    <string name="viewer_more">Thêm</string>
+    <string name="viewer_more_tools">Công cụ PDF khác</string>
+    <string name="action_share">Chia sẻ</string>
+    <string name="viewer_page_of">%1$d trên %2$d</string>
+    <string name="viewer_mode_pdf">PDF</string>
+    <string name="viewer_mode_read">Chế độ đọc</string>
+    <string name="viewer_section_edit">Chỉnh sửa &amp; Ký</string>
+    <string name="viewer_section_convert">Chuyển đổi</string>
+    <string name="viewer_section_security">Bảo mật &amp; Xuất file</string>
+    <string name="viewer_theme_light">Sáng</string>
+    <string name="viewer_theme_dark">Tối</string>
 </resources>

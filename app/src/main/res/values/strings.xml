@@ -242,4 +242,23 @@
     <string name="viewer_word">Word</string>
     <string name="viewer_adobe">Adobe</string>
     <string name="viewer_minimal">Minimal</string>
+    <string name="viewer_camscanner">CamScanner</string>
+    <string name="viewer_wps">WPS Office</string>
+    <string name="viewer_onedrive">OneDrive</string>
+    <string name="viewer_zoom_in">Zoom in</string>
+    <string name="viewer_zoom_out">Zoom out</string>
+    <string name="viewer_toggle_theme">Light / Dark reader</string>
+    <string name="viewer_keep_screen_on">Keep screen on</string>
+    <string name="viewer_open_external">Open with...</string>
+    <string name="viewer_more">More</string>
+    <string name="viewer_more_tools">More PDF Tools</string>
+    <string name="action_share">Share</string>
+    <string name="viewer_page_of">%1$d of %2$d</string>
+    <string name="viewer_mode_pdf">PDF</string>
+    <string name="viewer_mode_read">Read</string>
+    <string name="viewer_section_edit">Edit &amp; Sign</string>
+    <string name="viewer_section_convert">Convert</string>
+    <string name="viewer_section_security">Security &amp; Output</string>
+    <string name="viewer_theme_light">Light</string>
+    <string name="viewer_theme_dark">Dark</string>
 </resources>

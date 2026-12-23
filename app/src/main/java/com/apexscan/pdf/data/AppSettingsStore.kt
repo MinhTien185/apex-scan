@@ -108,9 +108,11 @@ enum class SignaturePlacement(@StringRes val labelRes: Int, val xFrac: Float, va
 enum class PdfViewerStyle(@StringRes val labelRes: Int) {
     IOS_QUICK_LOOK(R.string.viewer_ios),
     GOOGLE_DRIVE(R.string.viewer_drive),
+    CAMSCANNER(R.string.viewer_camscanner),
     MICROSOFT_WORD(R.string.viewer_word),
     ADOBE_ACROBAT(R.string.viewer_adobe),
-    MINIMAL_ZEN(R.string.viewer_minimal)
+    WPS_OFFICE(R.string.viewer_wps),
+    ONEDRIVE(R.string.viewer_onedrive)
 }
 
 enum class PdfPageSize(@StringRes val labelRes: Int) {
