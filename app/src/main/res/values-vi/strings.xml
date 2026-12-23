@@ -67,7 +67,7 @@
     <string name="import_btn">Thư viện</string>
     <string name="back">Quay lại</string>
 
-    <!-- Review & Export screen -->
+    <!-- Review &amp; Export screen -->
     <string name="review_title">Chỉnh sửa &amp; Xuất PDF</string>
     <string name="doc_name_label">Tên tài liệu</string>
     <string name="default_doc_name">Quet_%1$s</string>
@@ -91,7 +91,7 @@
     <string name="export_error">Không thể xuất PDF: %1$s</string>
     <string name="no_pages_error">Hãy chụp hoặc chọn ít nhất 1 trang trước.</string>
     <string name="page_indicator">Trang %1$d / %2$d</string>
-    <!-- Transform, Fold Warp & Smart Paper Fill Studio -->
+    <!-- Transform, Fold Warp &amp; Smart Paper Fill Studio -->
     <string name="studio_title">Biến dạng &amp; Chỉnh trang gập</string>
     <string name="reset_transform">Đặt lại</string>
     <string name="tab_free_transform">Biến dạng</string>
@@ -182,7 +182,15 @@
     <string name="logo_opacity_label">Độ mờ: %1$d%%</string>
     <string name="logo_size_label">Kích thước: %1$d%%</string>
     <string name="whats_new_title">Có gì mới? (What\'s New?)</string>
-    <string name="whats_new_body">v2.0.0:\n• Sửa triệt để lỗi crash khi mở camera (chuyển sang imageProxy.toBitmap() an toàn đa luồng).\n• Hiệu ứng giọt nước Liquid Glass trượt mượt kiểu iOS khi chuyển tab.\n• Xem trước PDF ngay trong app kèm thanh Chỉnh sửa nhanh.\n• Tùy biến Truy cập nhanh, 5 màu nhấn, chế độ Sáng/Tối/Hệ thống và 4 kiểu logo mới.\n• Nhiều kiểu chèn logo mờ (Giữa, Lưới chéo, Góc, Đầu trang) chỉnh độ mờ &amp; kích thước.\n• Thêm tab About App, HDSD đầy đủ và What\'s New.\n\nv1.5.0:\n• OCR offline, quét QR, Khóa mật khẩu AES-128, xuất Word (.docx) &amp; Excel (.csv).</string>
+    <string name="whats_new_body">v2.1.0:
+• Đổi thật icon ứng dụng ngoài màn hình chính (Ngọc, Cyan, Tím, Vàng) bằng activity-alias.
+• Hiệu ứng chuyển tab trượt ngang sắc nét kèm viên thuốc trượt mượt (hết chồng chữ).
+• Xuất Excel (.xlsx) thật có OCR tự tách dòng/cột theo tọa độ bảng.
+• Nâng cấp xuất Word (.docx) thật có tiêu đề, giãn dòng và ngắt trang.
+
+v2.0.0:
+• Sửa crash camera, thanh đáy giọt nước, Xem trước PDF, tab Cài đặt/HDSD, màu nhấn &amp; Sáng/Tối.</string>
     <string name="guide_title">Hướng dẫn sử dụng (HDSD)</string>
     <string name="guide_body">1. Quét Camera: Nhấn nút Camera phát sáng góc dưới phải. Chọn Tự chụp hoặc Thủ công. Khi để Tự chụp, app tự nhận diện viền và chụp khi giữ yên máy.\n2. Biến dạng đa trục &amp; Trang gập: Tại màn hình Xem lại, nhấn biểu tượng thanh trượt (Tune). Kéo 4 góc xanh lá / 4 điểm giữa xanh ngọc để chỉnh phối cảnh; sang tab Trang gập để thêm nhiều trục dọc/ngang làm phẳng nếp gấp.\n3. Giấy màu &amp; Lấp nền: Chọn bộ lọc Giấy màu cho giấy vàng/hồng/xanh để không bị bạc màu nền; bật Lấp nền trang để tự bù viền theo màu giấy thật.\n4. Xem trước &amp; Sửa nhanh PDF: Chạm trực tiếp vào file PDF bất kỳ ở tab Tài liệu để xem từng trang và chạy nhanh Tách, Nén, Chèn Logo, Xóa dấu, Ký tên, Khóa AES-128 hoặc In ngay.</string>
+    <string name="logo_launcher_updated">Đã đổi icon ngoài màn hình chính! Có thể mất 1–2 giây để launcher làm mới.</string>
 </resources>

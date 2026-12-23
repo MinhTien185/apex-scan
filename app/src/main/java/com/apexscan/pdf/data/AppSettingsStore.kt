@@ -1,6 +1,8 @@
 package com.apexscan.pdf.data
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
@@ -29,12 +31,35 @@ enum class AccentPalette(
 
 enum class LogoStyle(
     @StringRes val labelRes: Int,
-    @DrawableRes val drawableRes: Int
+    @DrawableRes val drawableRes: Int,
+    val aliasClassName: String
 ) {
-    EMERALD_GLASS(R.string.logo_emerald, R.drawable.apexscan_logo),
-    OCEAN_CYAN(R.string.logo_cyan, R.drawable.apexscan_logo_cyan),
-    ROYAL_VIOLET(R.string.logo_violet, R.drawable.apexscan_logo_violet),
-    SOLAR_GOLD(R.string.logo_gold, R.drawable.apexscan_logo_gold)
+    EMERALD_GLASS(R.string.logo_emerald, R.drawable.apexscan_logo, "com.apexscan.pdf.MainActivityDefault"),
+    OCEAN_CYAN(R.string.logo_cyan, R.drawable.apexscan_logo_cyan, "com.apexscan.pdf.MainActivityCyan"),
+    ROYAL_VIOLET(R.string.logo_violet, R.drawable.apexscan_logo_violet, "com.apexscan.pdf.MainActivityViolet"),
+    SOLAR_GOLD(R.string.logo_gold, R.drawable.apexscan_logo_gold, "com.apexscan.pdf.MainActivityGold")
+}
+
+object LauncherIconSwitcher {
+    fun apply(context: Context, style: LogoStyle) {
+        val pm = context.packageManager
+        val pkg = context.packageName
+        LogoStyle.entries.forEach { entry ->
+            val targetState = if (entry == style) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }
+            val component = ComponentName(pkg, entry.aliasClassName)
+            runCatching {
+                pm.setComponentEnabledSetting(
+                    component,
+                    targetState,
+                    PackageManager.DONT_KILL_APP
+                )
+            }
+        }
+    }
 }
 
 enum class LogoPlacement(@StringRes val labelRes: Int) {

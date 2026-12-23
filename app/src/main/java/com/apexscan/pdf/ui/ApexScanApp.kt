@@ -48,6 +48,7 @@ import com.apexscan.pdf.data.AppScreen
 import com.apexscan.pdf.data.AppSettings
 import com.apexscan.pdf.data.CompressPreset
 import com.apexscan.pdf.data.DocumentRepository
+import com.apexscan.pdf.data.LauncherIconSwitcher
 import com.apexscan.pdf.data.LogoPlacement
 import com.apexscan.pdf.data.PaperFilter
 import com.apexscan.pdf.data.PdfToolType
@@ -326,13 +327,17 @@ fun ApexScanApp(
                 scope.launch {
                     runCatching {
                         withContext(Dispatchers.IO) {
-                            val txt = AdvancedToolsEngine.extractTextFromPdfUri(context, uri)
-                            AdvancedToolsEngine.exportTextToCsv(txt, repository.exportsDir)
+                            val rows = AdvancedToolsEngine.extractTableRowsFromPdfUri(context, uri)
+                            AdvancedToolsEngine.exportRowsToXlsx(rows, repository.exportsDir)
                         }
-                    }.onSuccess { csv ->
+                    }.onSuccess { xlsx ->
                         isBusy = false
-                        showMsg(context.getString(R.string.exported_file_ready, csv.name))
-                        shareExportedFile(csv, "text/csv", context.getString(R.string.tool_to_excel))
+                        showMsg(context.getString(R.string.exported_file_ready, xlsx.name))
+                        shareExportedFile(
+                            xlsx,
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            context.getString(R.string.tool_to_excel)
+                        )
                     }.onFailure { e -> isBusy = false; showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
                 }
             }
@@ -385,7 +390,14 @@ fun ApexScanApp(
                     documents = documents,
                     settings = settings,
                     isBusy = isBusy,
-                    onUpdateSettings = onUpdateSettings,
+                    onUpdateSettings = { updated ->
+                    val logoChanged = updated.logoStyle != settings.logoStyle
+                    onUpdateSettings(updated)
+                    if (logoChanged) {
+                        LauncherIconSwitcher.apply(context, updated.logoStyle)
+                        showMsg(context.getString(R.string.logo_launcher_updated))
+                    }
+                },
                     onStartCamera = { currentScreen = AppScreen.Camera },
                     onImportPhotos = { openGalleryPicker() },
                     onTriggerPdfTool = { triggerPdfTool(it) },

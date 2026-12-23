@@ -2,6 +2,14 @@ package com.apexscan.pdf.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -210,7 +218,20 @@ fun HomeScreen(
             drawCircle(Brush.radialGradient(listOf(SapphireAura.copy(alpha = a * 0.65f), Color.Transparent), Offset(size.width * 0.86f, size.height * 0.88f), size.width * 0.52f), size.width * 0.52f, Offset(size.width * 0.86f, size.height * 0.88f))
         }
 
-        Crossfade(targetState = activeTab, label = "main_tabs") { tab ->
+        AnimatedContent(
+            targetState = activeTab,
+            transitionSpec = {
+                val forward = targetState > initialState
+                val slideDist = { fullWidth: Int -> if (forward) fullWidth / 5 else -fullWidth / 5 }
+                val exitDist = { fullWidth: Int -> if (forward) -fullWidth / 5 else fullWidth / 5 }
+                (slideInHorizontally(tween(220), initialOffsetX = slideDist) + fadeIn(tween(200)))
+                    .togetherWith(
+                        slideOutHorizontally(tween(180), targetOffsetX = exitDist) + fadeOut(tween(120))
+                    )
+                    .using(SizeTransform(clip = true))
+            },
+            label = "main_tabs"
+        ) { tab ->
             when (tab) {
                 0 -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -429,8 +450,8 @@ fun HomeScreen(
                     val dropletOffset by animateDpAsState(
                         targetValue = tabWidth * activeTab,
                         animationSpec = spring(
-                            dampingRatio = 0.62f,
-                            stiffness = Spring.StiffnessMediumLow
+                            dampingRatio = 0.80f,
+                            stiffness = Spring.StiffnessMedium
                         ),
                         label = "droplet_slide"
                     )

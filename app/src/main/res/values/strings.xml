@@ -67,7 +67,7 @@
     <string name="import_btn">Gallery</string>
     <string name="back">Back</string>
 
-    <!-- Review & Export screen -->
+    <!-- Review &amp; Export screen -->
     <string name="review_title">Review &amp; Export</string>
     <string name="doc_name_label">Document name</string>
     <string name="default_doc_name">Scan_%1$s</string>
@@ -91,7 +91,7 @@
     <string name="export_error">Could not export PDF: %1$s</string>
     <string name="no_pages_error">Capture or import at least one page first.</string>
     <string name="page_indicator">Page %1$d / %2$d</string>
-    <!-- Transform, Fold Warp & Smart Paper Fill Studio -->
+    <!-- Transform, Fold Warp &amp; Smart Paper Fill Studio -->
     <string name="studio_title">Transform &amp; Warp Studio</string>
     <string name="reset_transform">Reset</string>
     <string name="tab_free_transform">Transform</string>
@@ -182,7 +182,15 @@
     <string name="logo_opacity_label">Opacity: %1$d%%</string>
     <string name="logo_size_label">Size: %1$d%%</string>
     <string name="whats_new_title">What\'s New?</string>
-    <string name="whats_new_body">v2.0.0:\n• Fixed camera crash (safe ImageProxy pipeline).\n• iOS Liquid Glass sliding water-droplet tab indicator.\n• Built-in PDF Preview &amp; Quick Edit toolbar.\n• Customizable Quick Access, 5 accent colors, Light/Dark/System themes, and 4 logo styles.\n• Logo watermark placement styles (Center, Tiled, Corner, Header) with opacity &amp; size sliders.\n• Added About App, Full User Guide (HDSD) &amp; Changelog.\n\nv1.5.0:\n• On-device ML Kit OCR, QR Scanner, AES-128 PDF Lock, Word (.docx) &amp; Excel (.csv) export.</string>
+    <string name="whats_new_body">v2.1.0:
+• Dynamic Home Screen launcher icons (Emerald, Cyan, Violet, Gold) via Android activity-alias.
+• Crisp directional tab slide transition with refined sliding pill indicator (zero overlap).
+• Real Excel (.xlsx) export with ML Kit OCR layout-aware row/column clustering.
+• Upgraded real Word (.docx) export with headings, spacing and page breaks.
+
+v2.0.0:
+• Fixed camera crash, iOS sliding pill, PDF Preview, About &amp; Settings, Theme/Accent customizer.</string>
     <string name="guide_title">User Guide (HDSD)</string>
     <string name="guide_body">1. Camera Scan: Tap the glowing camera orb. Toggle Auto/Manual capture at the top. Auto captures automatically when the document is steady inside the green frame.\n2. Multi-Axis Warp &amp; Fold Flattening: In Review, tap Tune. Drag 4 green corners or 4 cyan edge midpoints for Photoshop-style skew. Switch to Fold Warp to add multiple vertical/horizontal Gaussian crease axes.\n3. Colored Paper &amp; Smart Fill: Use Colored Paper filter for pastel/yellow/blue paper, and Paper Fill to pad missing borders using the real sampled paper tone.\n4. PDF Preview &amp; Quick Edit: Tap any saved PDF on the Home tab to preview every page and apply Split, Compress, Logo Watermark, Remove Stamp, Sign, Lock AES-128, or Print directly.</string>
+    <string name="logo_launcher_updated">Home screen icon updated! It may take 1–2s for your launcher to refresh.</string>
 </resources>
