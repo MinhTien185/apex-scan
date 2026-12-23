@@ -8,6 +8,10 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.view.WindowManager
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.core.view.WindowCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -193,6 +197,17 @@ fun PdfPreviewScreen(
             window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
+
+    // Sync status bar icon color to the active PDF viewer header (crisp white icons on dark viewer!)
+    DisposableEffect(palette.isDark) {
+        val window = (context as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        val prevLight = controller?.isAppearanceLightStatusBars ?: true
+        controller?.isAppearanceLightStatusBars = !palette.isDark
+        onDispose {
+            controller?.isAppearanceLightStatusBars = prevLight
+        }
     }
 
     // Fully synchronized per-app color palette
@@ -604,26 +619,26 @@ fun PdfPreviewScreen(
             } else {
                 // Google Drive / CamScanner / Adobe / WPS:
                 // TRUE scroll-tracking, flush-right D-shaped draggable thumb (NOT stuck in center!)
-                val scrollFraction by remember {
+                val rawScrollFraction by remember(pages.size) {
                     derivedStateOf {
                         val info = listState.layoutInfo
                         val total = info.totalItemsCount
                         if (total <= 1 || info.visibleItemsInfo.isEmpty()) 0f
                         else {
-                            val firstIdx = listState.firstVisibleItemIndex
-                            val firstItem = info.visibleItemsInfo.first()
-                            val itemSize = firstItem.size.coerceAtLeast(1)
-                            val partial = (-firstItem.offset).toFloat() / itemSize
-                            val maxVisible = (info.viewportEndOffset - info.viewportStartOffset).toFloat()
-                            val approxTotalItems = total.toFloat() - (maxVisible / itemSize).coerceAtLeast(0f)
-                            if (approxTotalItems <= 0.1f) {
-                                (firstIdx.toFloat() / (total - 1).coerceAtLeast(1)).coerceIn(0f, 1f)
-                            } else {
-                                ((firstIdx + partial) / approxTotalItems).coerceIn(0f, 1f)
-                            }
+                            val avgItemPx = info.visibleItemsInfo.map { it.size }.average().toFloat() + info.mainAxisItemSpacing
+                            val totalContentPx = (total * avgItemPx).coerceAtLeast(1f)
+                            val viewportPx = (info.viewportEndOffset - info.viewportStartOffset).toFloat()
+                            val maxScrollPx = (totalContentPx - viewportPx).coerceAtLeast(1f)
+                            val currentPx = listState.firstVisibleItemIndex * avgItemPx + listState.firstVisibleItemScrollOffset
+                            (currentPx / maxScrollPx).coerceIn(0f, 1f)
                         }
                     }
                 }
+                val smoothFraction by animateFloatAsState(
+                    targetValue = rawScrollFraction,
+                    animationSpec = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium),
+                    label = "scroll_thumb_smooth"
+                )
                 val railTop = 64.dp + statusTopPad + 8.dp
                 val railBottom = bottomContentPad + navBottomPad + 8.dp
 
@@ -637,7 +652,7 @@ fun PdfPreviewScreen(
                     val density = androidx.compose.ui.platform.LocalDensity.current
                     val thumbHeightPx = with(density) { 36.dp.toPx() }
                     val trackRangePx = (constraints.maxHeight - thumbHeightPx).coerceAtLeast(1f)
-                    val offsetY = (scrollFraction * trackRangePx).roundToInt()
+                    val offsetY = (smoothFraction * trackRangePx).roundToInt()
 
                     // Subtle right-edge scroll track line
                     Box(
@@ -648,7 +663,7 @@ fun PdfPreviewScreen(
                             .background(palette.barFg.copy(alpha = 0.08f))
                     )
 
-                    // Flush-right D-shaped draggable handle
+                    // Flush-right D-shaped draggable handle with smooth continuous pixel scrubbing
                     Surface(
                         shape = RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp, topEnd = 0.dp, bottomEnd = 0.dp),
                         color = palette.pillBg,
@@ -661,9 +676,19 @@ fun PdfPreviewScreen(
                             .draggable(
                                 orientation = Orientation.Vertical,
                                 state = rememberDraggableState { delta ->
-                                    val targetFrac = ((offsetY + delta) / trackRangePx).coerceIn(0f, 1f)
-                                    val targetIdx = (targetFrac * (pages.size - 1)).roundToInt().coerceIn(0, pages.lastIndex)
-                                    scope.launch { listState.scrollToItem(targetIdx) }
+                                    val info = listState.layoutInfo
+                                    val total = info.totalItemsCount
+                                    if (total > 1 && info.visibleItemsInfo.isNotEmpty()) {
+                                        val avgItemPx = info.visibleItemsInfo.map { it.size }.average().toFloat() + info.mainAxisItemSpacing
+                                        val totalContentPx = (total * avgItemPx).coerceAtLeast(1f)
+                                        val viewportPx = (info.viewportEndOffset - info.viewportStartOffset).toFloat()
+                                        val maxScrollPx = (totalContentPx - viewportPx).coerceAtLeast(1f)
+                                        val targetFrac = ((offsetY + delta) / trackRangePx).coerceIn(0f, 1f)
+                                        val targetPx = targetFrac * maxScrollPx
+                                        val targetIdx = (targetPx / avgItemPx).toInt().coerceIn(0, total - 1)
+                                        val targetOffset = (targetPx - targetIdx * avgItemPx).roundToInt().coerceAtLeast(0)
+                                        scope.launch { listState.scrollToItem(targetIdx, targetOffset) }
+                                    }
                                 }
                             )
                             .clickable { showGridSheet = true }
