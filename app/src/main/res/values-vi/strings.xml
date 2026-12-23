@@ -153,4 +153,36 @@
     <string name="quick_access_title">Truy cập nhanh</string>
     <string name="see_all_tools">Xem tất cả</string>
     <string name="tools_hub_subtitle">19 công cụ offline chia gọn theo nhóm</string>
+    <!-- v2.0.0 Major Update -->
+    <string name="camera_error_title">Không thể khởi động Camera</string>
+    <string name="nav_about">Cài đặt</string>
+    <string name="quick_edit_title">Chỉnh sửa PDF nhanh</string>
+    <string name="customize_quick">Tùy chỉnh Truy cập nhanh</string>
+    <string name="customize_quick_hint">Chọn những công cụ bạn muốn ghim lên thanh Truy cập nhanh ở Trang chủ.</string>
+    <string name="settings_appearance">Giao diện &amp; Chế độ Sáng / Tối</string>
+    <string name="settings_accent_color">Màu nhấn giao diện</string>
+    <string name="settings_logo_style">Kiểu Logo ứng dụng</string>
+    <string name="theme_system">Hệ thống</string>
+    <string name="theme_light">Sáng</string>
+    <string name="theme_dark">Tối</string>
+    <string name="accent_emerald">Ngọc lục bảo</string>
+    <string name="accent_cyan">Xanh Cyan</string>
+    <string name="accent_violet">Tím Royal</string>
+    <string name="accent_amber">Vàng Hổ phách</string>
+    <string name="accent_rose">Hồng Coral</string>
+    <string name="logo_emerald">Ngọc</string>
+    <string name="logo_cyan">Cyan</string>
+    <string name="logo_violet">Tím</string>
+    <string name="logo_gold">Vàng</string>
+    <string name="logo_style_dialog_title">Tùy chọn kiểu chèn Logo mờ</string>
+    <string name="logo_pos_center">Giữa trang</string>
+    <string name="logo_pos_tiled">Lưới chéo</string>
+    <string name="logo_pos_corner">Góc dưới phải</string>
+    <string name="logo_pos_header">Đầu trang</string>
+    <string name="logo_opacity_label">Độ mờ: %1$d%%</string>
+    <string name="logo_size_label">Kích thước: %1$d%%</string>
+    <string name="whats_new_title">Có gì mới? (What\'s New?)</string>
+    <string name="whats_new_body">v2.0.0:\n• Sửa triệt để lỗi crash khi mở camera (chuyển sang imageProxy.toBitmap() an toàn đa luồng).\n• Hiệu ứng giọt nước Liquid Glass trượt mượt kiểu iOS khi chuyển tab.\n• Xem trước PDF ngay trong app kèm thanh Chỉnh sửa nhanh.\n• Tùy biến Truy cập nhanh, 5 màu nhấn, chế độ Sáng/Tối/Hệ thống và 4 kiểu logo mới.\n• Nhiều kiểu chèn logo mờ (Giữa, Lưới chéo, Góc, Đầu trang) chỉnh độ mờ &amp; kích thước.\n• Thêm tab About App, HDSD đầy đủ và What\'s New.\n\nv1.5.0:\n• OCR offline, quét QR, Khóa mật khẩu AES-128, xuất Word (.docx) &amp; Excel (.csv).</string>
+    <string name="guide_title">Hướng dẫn sử dụng (HDSD)</string>
+    <string name="guide_body">1. Quét Camera: Nhấn nút Camera phát sáng góc dưới phải. Chọn Tự chụp hoặc Thủ công. Khi để Tự chụp, app tự nhận diện viền và chụp khi giữ yên máy.\n2. Biến dạng đa trục &amp; Trang gập: Tại màn hình Xem lại, nhấn biểu tượng thanh trượt (Tune). Kéo 4 góc xanh lá / 4 điểm giữa xanh ngọc để chỉnh phối cảnh; sang tab Trang gập để thêm nhiều trục dọc/ngang làm phẳng nếp gấp.\n3. Giấy màu &amp; Lấp nền: Chọn bộ lọc Giấy màu cho giấy vàng/hồng/xanh để không bị bạc màu nền; bật Lấp nền trang để tự bù viền theo màu giấy thật.\n4. Xem trước &amp; Sửa nhanh PDF: Chạm trực tiếp vào file PDF bất kỳ ở tab Tài liệu để xem từng trang và chạy nhanh Tách, Nén, Chèn Logo, Xóa dấu, Ký tên, Khóa AES-128 hoặc In ngay.</string>
 </resources>

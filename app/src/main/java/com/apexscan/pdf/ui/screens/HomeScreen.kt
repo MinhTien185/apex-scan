@@ -1,22 +1,28 @@
 package com.apexscan.pdf.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,15 +39,22 @@ import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.BrandingWatermark
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Draw
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MergeType
+import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhotoFilter
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Print
@@ -51,11 +64,14 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.TextSnippet
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.ViewDay
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,15 +99,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.apexscan.pdf.BuildConfig
 import com.apexscan.pdf.R
+import com.apexscan.pdf.data.AccentPalette
+import com.apexscan.pdf.data.AppSettings
+import com.apexscan.pdf.data.LogoStyle
 import com.apexscan.pdf.data.PdfToolType
 import com.apexscan.pdf.data.ScanDocument
+import com.apexscan.pdf.data.ThemeMode
 import com.apexscan.pdf.pdf.PdfToolkit
 import com.apexscan.pdf.ui.components.LanguageSwitchPill
-import com.apexscan.pdf.ui.theme.CyanGlow
-import com.apexscan.pdf.ui.theme.EmeraldAccent
-import com.apexscan.pdf.ui.theme.GlassBorderDark
-import com.apexscan.pdf.ui.theme.GlassBorderLight
+import com.apexscan.pdf.ui.theme.LocalAccentPrimary
+import com.apexscan.pdf.ui.theme.LocalAccentSecondary
+import com.apexscan.pdf.ui.theme.LocalIsDarkTheme
 import com.apexscan.pdf.ui.theme.ObsidianNavy
 import com.apexscan.pdf.ui.theme.SapphireAura
 import com.apexscan.pdf.ui.theme.VioletAura
@@ -101,17 +121,19 @@ import java.text.DateFormat
 import java.util.Date
 
 private data class ToolIconItem(
+    val type: PdfToolType?,
     val titleRes: Int,
     val icon: ImageVector,
     val tint: Color,
-    val bgTint: Color,
     val action: () -> Unit
 )
 
 @Composable
 fun HomeScreen(
     documents: List<ScanDocument>,
+    settings: AppSettings,
     isBusy: Boolean,
+    onUpdateSettings: (AppSettings) -> Unit,
     onStartCamera: () -> Unit,
     onImportPhotos: () -> Unit,
     onTriggerPdfTool: (PdfToolType) -> Unit,
@@ -120,8 +142,11 @@ fun HomeScreen(
     onDeleteDocument: (ScanDocument) -> Unit,
     onToggleLanguage: () -> Unit
 ) {
-    val isDark = isSystemInDarkTheme()
-    var activeTab by remember { mutableIntStateOf(0) } // 0 = Home/Files, 1 = All Tools
+    val isDark = LocalIsDarkTheme.current
+    val accent = LocalAccentPrimary.current
+    val secondary = LocalAccentSecondary.current
+
+    var activeTab by remember { mutableIntStateOf(0) } // 0 = Files, 1 = Tools, 2 = About/Settings
     var query by remember { mutableStateOf("") }
 
     val filtered = remember(documents, query) {
@@ -129,7 +154,7 @@ fun HomeScreen(
         else documents.filter { it.title.contains(query, ignoreCase = true) }
     }
     val totalPages = remember(documents) { documents.sumOf { it.pageCount } }
-    val glassBorder = if (isDark) GlassBorderDark else GlassBorderLight
+    val glassBorder = if (isDark) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.92f)
 
     val bgBrush = if (isDark) {
         Brush.verticalGradient(listOf(Color(0xFF070E1B), Color(0xFF0D1829), Color(0xFF08121E)))
@@ -137,166 +162,109 @@ fun HomeScreen(
         Brush.verticalGradient(listOf(Color(0xFFEEF3FA), Color(0xFFF6F9FC), Color(0xFFEBF7F3)))
     }
 
-    val quickFavorites = listOf(
-        ToolIconItem(R.string.tool_ocr, Icons.Rounded.TextSnippet, Color(0xFF14B8A6), Color(0xFF14B8A6).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.OCR_EXTRACT) },
-        ToolIconItem(R.string.tool_merge, Icons.Rounded.MergeType, Color(0xFF10B981), Color(0xFF10B981).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.MERGE) },
-        ToolIconItem(R.string.tool_sign_pdf, Icons.Rounded.Draw, Color(0xFF3B82F6), Color(0xFF3B82F6).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.SIGN_PDF) },
-        ToolIconItem(R.string.tool_compress, Icons.Rounded.Compress, Color(0xFFF59E0B), Color(0xFFF59E0B).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.COMPRESS) },
-        ToolIconItem(R.string.tool_lock_pdf, Icons.Rounded.Lock, Color(0xFF22C55E), Color(0xFF22C55E).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.LOCK_PDF) },
-        ToolIconItem(R.string.tool_qr, Icons.Rounded.QrCodeScanner, Color(0xFF06B6D4), Color(0xFF06B6D4).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.SCAN_QR) }
+    val allCatalog = listOf(
+        ToolIconItem(PdfToolType.ID_CARD, R.string.tool_id_card, Icons.Rounded.Badge, Color(0xFF10B981)) { onTriggerPdfTool(PdfToolType.ID_CARD) },
+        ToolIconItem(PdfToolType.OCR_EXTRACT, R.string.tool_ocr, Icons.Rounded.TextSnippet, Color(0xFF14B8A6)) { onTriggerPdfTool(PdfToolType.OCR_EXTRACT) },
+        ToolIconItem(PdfToolType.SCAN_QR, R.string.tool_qr, Icons.Rounded.QrCodeScanner, Color(0xFF06B6D4)) { onTriggerPdfTool(PdfToolType.SCAN_QR) },
+        ToolIconItem(PdfToolType.TIMESTAMP, R.string.tool_timestamp, Icons.Rounded.Schedule, Color(0xFF6366F1)) { onTriggerPdfTool(PdfToolType.TIMESTAMP) },
+        ToolIconItem(PdfToolType.RESTORE_PHOTO, R.string.tool_restore_photo, Icons.Rounded.PhotoFilter, Color(0xFFF97316)) { onTriggerPdfTool(PdfToolType.RESTORE_PHOTO) },
+        ToolIconItem(PdfToolType.EXPORT_WORD, R.string.tool_to_word, Icons.Rounded.Article, Color(0xFF2563EB)) { onTriggerPdfTool(PdfToolType.EXPORT_WORD) },
+        ToolIconItem(PdfToolType.EXPORT_EXCEL, R.string.tool_to_excel, Icons.Rounded.TableChart, Color(0xFF16A34A)) { onTriggerPdfTool(PdfToolType.EXPORT_EXCEL) },
+        ToolIconItem(PdfToolType.PDF_TO_IMAGES, R.string.tool_pdf_to_img, Icons.Rounded.Image, Color(0xFF10B981)) { onTriggerPdfTool(PdfToolType.PDF_TO_IMAGES) },
+        ToolIconItem(PdfToolType.PDF_TO_LONG_IMAGE, R.string.tool_pdf_to_long, Icons.Rounded.ViewDay, Color(0xFF0EA5E9)) { onTriggerPdfTool(PdfToolType.PDF_TO_LONG_IMAGE) },
+        ToolIconItem(PdfToolType.MERGE, R.string.tool_merge, Icons.Rounded.MergeType, Color(0xFF14B8A6)) { onTriggerPdfTool(PdfToolType.MERGE) },
+        ToolIconItem(PdfToolType.SPLIT, R.string.tool_split, Icons.AutoMirrored.Rounded.CallSplit, Color(0xFF3B82F6)) { onTriggerPdfTool(PdfToolType.SPLIT) },
+        ToolIconItem(PdfToolType.SIGN_PDF, R.string.tool_sign_pdf, Icons.Rounded.Draw, Color(0xFF10B981)) { onTriggerPdfTool(PdfToolType.SIGN_PDF) },
+        ToolIconItem(PdfToolType.ADD_LOGO_WATERMARK, R.string.tool_logo_watermark, Icons.Rounded.Verified, Color(0xFF3B82F6)) { onTriggerPdfTool(PdfToolType.ADD_LOGO_WATERMARK) },
+        ToolIconItem(PdfToolType.REMOVE_STAMP, R.string.tool_remove_stamp, Icons.Rounded.CleaningServices, Color(0xFF6366F1)) { onTriggerPdfTool(PdfToolType.REMOVE_STAMP) },
+        ToolIconItem(PdfToolType.WATERMARK, R.string.tool_watermark, Icons.Rounded.BrandingWatermark, Color(0xFF8B5CF6)) { onTriggerPdfTool(PdfToolType.WATERMARK) },
+        ToolIconItem(PdfToolType.COMPRESS, R.string.tool_compress, Icons.Rounded.Compress, Color(0xFFF59E0B)) { onTriggerPdfTool(PdfToolType.COMPRESS) },
+        ToolIconItem(PdfToolType.LOCK_PDF, R.string.tool_lock_pdf, Icons.Rounded.Lock, Color(0xFF22C55E)) { onTriggerPdfTool(PdfToolType.LOCK_PDF) },
+        ToolIconItem(PdfToolType.PRINT_PDF, R.string.tool_print_pdf, Icons.Rounded.Print, Color(0xFF06B6D4)) { onTriggerPdfTool(PdfToolType.PRINT_PDF) }
     )
 
-    val scanTools = listOf(
-        ToolIconItem(R.string.tool_id_card, Icons.Rounded.Badge, Color(0xFF10B981), Color(0xFF10B981).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.ID_CARD) },
-        ToolIconItem(R.string.tool_ocr, Icons.Rounded.TextSnippet, Color(0xFF14B8A6), Color(0xFF14B8A6).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.OCR_EXTRACT) },
-        ToolIconItem(R.string.tool_qr, Icons.Rounded.QrCodeScanner, Color(0xFF06B6D4), Color(0xFF06B6D4).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.SCAN_QR) },
-        ToolIconItem(R.string.tool_timestamp, Icons.Rounded.Schedule, Color(0xFF6366F1), Color(0xFF6366F1).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.TIMESTAMP) },
-        ToolIconItem(R.string.tool_restore_photo, Icons.Rounded.PhotoFilter, Color(0xFFF97316), Color(0xFFF97316).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.RESTORE_PHOTO) },
-        ToolIconItem(R.string.action_import_gallery, Icons.Rounded.PhotoLibrary, Color(0xFF0EA5E9), Color(0xFF0EA5E9).copy(alpha = 0.16f), onImportPhotos)
-    )
+    val quickFavorites = remember(settings.quickTools, allCatalog) {
+        settings.quickTools.mapNotNull { t -> allCatalog.find { it.type == t } }
+            .ifEmpty { allCatalog.take(5) }
+    }
 
-    val convertTools = listOf(
-        ToolIconItem(R.string.tool_to_word, Icons.Rounded.Article, Color(0xFF2563EB), Color(0xFF2563EB).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.EXPORT_WORD) },
-        ToolIconItem(R.string.tool_to_excel, Icons.Rounded.TableChart, Color(0xFF16A34A), Color(0xFF16A34A).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.EXPORT_EXCEL) },
-        ToolIconItem(R.string.tool_pdf_to_img, Icons.Rounded.Image, Color(0xFF10B981), Color(0xFF10B981).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.PDF_TO_IMAGES) },
-        ToolIconItem(R.string.tool_pdf_to_long, Icons.Rounded.ViewDay, Color(0xFF0EA5E9), Color(0xFF0EA5E9).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.PDF_TO_LONG_IMAGE) },
-        ToolIconItem(R.string.tool_merge, Icons.Rounded.MergeType, Color(0xFF14B8A6), Color(0xFF14B8A6).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.MERGE) },
-        ToolIconItem(R.string.tool_split, Icons.AutoMirrored.Rounded.CallSplit, Color(0xFF3B82F6), Color(0xFF3B82F6).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.SPLIT) }
-    )
+    val scanTools = allCatalog.filter {
+        it.type in listOf(PdfToolType.ID_CARD, PdfToolType.OCR_EXTRACT, PdfToolType.SCAN_QR, PdfToolType.TIMESTAMP, PdfToolType.RESTORE_PHOTO)
+    } + ToolIconItem(null, R.string.action_import_gallery, Icons.Rounded.PhotoLibrary, Color(0xFF0EA5E9), onImportPhotos)
 
-    val editTools = listOf(
-        ToolIconItem(R.string.tool_sign_pdf, Icons.Rounded.Draw, Color(0xFF10B981), Color(0xFF10B981).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.SIGN_PDF) },
-        ToolIconItem(R.string.tool_logo_watermark, Icons.Rounded.Verified, Color(0xFF3B82F6), Color(0xFF3B82F6).copy(alpha = 0.18f)) { onTriggerPdfTool(PdfToolType.ADD_LOGO_WATERMARK) },
-        ToolIconItem(R.string.tool_remove_stamp, Icons.Rounded.CleaningServices, Color(0xFF6366F1), Color(0xFF6366F1).copy(alpha = 0.18f)) { onTriggerPdfTool(PdfToolType.REMOVE_STAMP) },
-        ToolIconItem(R.string.tool_watermark, Icons.Rounded.BrandingWatermark, Color(0xFF8B5CF6), Color(0xFF8B5CF6).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.WATERMARK) },
-        ToolIconItem(R.string.tool_compress, Icons.Rounded.Compress, Color(0xFFF59E0B), Color(0xFFF59E0B).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.COMPRESS) },
-        ToolIconItem(R.string.tool_lock_pdf, Icons.Rounded.Lock, Color(0xFF22C55E), Color(0xFF22C55E).copy(alpha = 0.18f)) { onTriggerPdfTool(PdfToolType.LOCK_PDF) },
-        ToolIconItem(R.string.tool_print_pdf, Icons.Rounded.Print, Color(0xFF06B6D4), Color(0xFF06B6D4).copy(alpha = 0.16f)) { onTriggerPdfTool(PdfToolType.PRINT_PDF) }
-    )
+    val convertTools = allCatalog.filter {
+        it.type in listOf(PdfToolType.EXPORT_WORD, PdfToolType.EXPORT_EXCEL, PdfToolType.PDF_TO_IMAGES, PdfToolType.PDF_TO_LONG_IMAGE, PdfToolType.MERGE, PdfToolType.SPLIT)
+    }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(bgBrush)
-    ) {
-        // iOS 27 Liquid Glass Ambient Aurora Orbs
+    val editTools = allCatalog.filter {
+        it.type in listOf(PdfToolType.SIGN_PDF, PdfToolType.ADD_LOGO_WATERMARK, PdfToolType.REMOVE_STAMP, PdfToolType.WATERMARK, PdfToolType.COMPRESS, PdfToolType.LOCK_PDF, PdfToolType.PRINT_PDF)
+    }
+
+    Box(modifier = Modifier.fillMaxSize().background(bgBrush)) {
+        // Ambient iOS Liquid Glass Aurora Orbs
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val orbAlpha = if (isDark) 0.24f else 0.28f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(EmeraldAccent.copy(alpha = orbAlpha), Color.Transparent),
-                    center = Offset(size.width * 0.14f, size.height * 0.10f),
-                    radius = size.width * 0.62f
-                ),
-                radius = size.width * 0.62f,
-                center = Offset(size.width * 0.14f, size.height * 0.10f)
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(CyanGlow.copy(alpha = orbAlpha * 0.9f), Color.Transparent),
-                    center = Offset(size.width * 0.88f, size.height * 0.28f),
-                    radius = size.width * 0.56f
-                ),
-                radius = size.width * 0.56f,
-                center = Offset(size.width * 0.88f, size.height * 0.28f)
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(VioletAura.copy(alpha = orbAlpha * 0.72f), Color.Transparent),
-                    center = Offset(size.width * 0.25f, size.height * 0.76f),
-                    radius = size.width * 0.58f
-                ),
-                radius = size.width * 0.58f,
-                center = Offset(size.width * 0.25f, size.height * 0.76f)
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(SapphireAura.copy(alpha = orbAlpha * 0.75f), Color.Transparent),
-                    center = Offset(size.width * 0.86f, size.height * 0.88f),
-                    radius = size.width * 0.52f
-                ),
-                radius = size.width * 0.52f,
-                center = Offset(size.width * 0.86f, size.height * 0.88f)
-            )
+            val a = if (isDark) 0.24f else 0.26f
+            drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = a), Color.Transparent), Offset(size.width * 0.14f, size.height * 0.10f), size.width * 0.62f), size.width * 0.62f, Offset(size.width * 0.14f, size.height * 0.10f))
+            drawCircle(Brush.radialGradient(listOf(secondary.copy(alpha = a * 0.9f), Color.Transparent), Offset(size.width * 0.88f, size.height * 0.28f), size.width * 0.56f), size.width * 0.56f, Offset(size.width * 0.88f, size.height * 0.28f))
+            drawCircle(Brush.radialGradient(listOf(VioletAura.copy(alpha = a * 0.65f), Color.Transparent), Offset(size.width * 0.25f, size.height * 0.76f), size.width * 0.56f), size.width * 0.56f, Offset(size.width * 0.25f, size.height * 0.76f))
+            drawCircle(Brush.radialGradient(listOf(SapphireAura.copy(alpha = a * 0.65f), Color.Transparent), Offset(size.width * 0.86f, size.height * 0.88f), size.width * 0.52f), size.width * 0.52f, Offset(size.width * 0.86f, size.height * 0.88f))
         }
-        Crossfade(targetState = activeTab, label = "home_tabs") { tab ->
-            if (tab == 0) {
-                // TAB 0: Clean, airy Files & Quick Actions
-                LazyColumn(
+
+        Crossfade(targetState = activeTab, label = "main_tabs") { tab ->
+            when (tab) {
+                0 -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 110.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 112.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // Compact Brand Hero Card
+                    // Hero Brand Card (Fixed EN contrast!)
                     item {
                         Surface(
                             shape = RoundedCornerShape(24.dp),
                             color = ObsidianNavy,
-                            border = BorderStroke(1.dp, EmeraldAccent.copy(alpha = 0.25f)),
+                            border = BorderStroke(1.dp, accent.copy(alpha = 0.30f)),
                             shadowElevation = 6.dp,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(Color(0xFF0A111F), Color(0xFF0F1E33), Color(0xFF0C2A29))
-                                        )
-                                    )
+                                    .background(Brush.linearGradient(listOf(Color(0xFF0A111F), Color(0xFF0F1E33), accent.copy(alpha = 0.22f))))
                                     .padding(16.dp)
                             ) {
                                 Column {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
+                                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Image(
-                                            painter = painterResource(R.drawable.apexscan_logo),
+                                            painter = painterResource(settings.logoStyle.drawableRes),
                                             contentDescription = stringResource(R.string.app_name),
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .clip(RoundedCornerShape(13.dp))
-                                                .border(1.dp, EmeraldAccent.copy(alpha = 0.45f), RoundedCornerShape(13.dp))
+                                            modifier = Modifier.size(50.dp).clip(RoundedCornerShape(14.dp)).border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
                                         )
                                         Spacer(Modifier.width(12.dp))
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = stringResource(R.string.app_name),
-                                                style = MaterialTheme.typography.titleLarge,
-                                                color = Color.White,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                            Text(
-                                                text = stringResource(R.string.home_subtitle),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = Color.White.copy(alpha = 0.72f)
-                                            )
+                                            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold)
+                                            Text(stringResource(R.string.home_subtitle), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.74f))
                                         }
                                         LanguageSwitchPill(
                                             label = stringResource(R.string.language_toggle),
-                                            onClick = onToggleLanguage
+                                            onClick = onToggleLanguage,
+                                            onDarkSurface = true
                                         )
                                     }
-
                                     Spacer(Modifier.height(12.dp))
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        StatBadge(stringResource(R.string.stats_docs, documents.size))
-                                        StatBadge(stringResource(R.string.stats_pages, totalPages))
+                                        StatBadge(stringResource(R.string.stats_docs, documents.size), accent)
+                                        StatBadge(stringResource(R.string.stats_pages, totalPages), accent)
                                         Spacer(Modifier.weight(1f))
                                         Surface(
                                             shape = RoundedCornerShape(999.dp),
-                                            color = Color.White.copy(alpha = 0.12f),
-                                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
+                                            color = Color.White.copy(alpha = 0.14f),
+                                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
                                             modifier = Modifier.clickable(onClick = onImportPhotos)
                                         ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
+                                            Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
                                                 Spacer(Modifier.width(5.dp))
                                                 Text(stringResource(R.string.import_btn), color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
@@ -308,33 +276,26 @@ fun HomeScreen(
                         }
                     }
 
-                    // Horizontal Quick Favorites Strip
+                    // Customizable Quick Access Row (Clean crisp glass pills)
                     item {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Text(stringResource(R.string.quick_access_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Text(
-                                text = stringResource(R.string.quick_access_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = stringResource(R.string.see_all_tools),
+                                text = stringResource(R.string.customize_quick),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = EmeraldAccent,
+                                color = accent,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { activeTab = 1 }
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { activeTab = 2 }.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                         Spacer(Modifier.height(8.dp))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(quickFavorites) { tool ->
-                                QuickChipCard(tool, glassBorder)
+                            items(quickFavorites, key = { it.titleRes }) { tool ->
+                                QuickChipClean(tool, isDark)
                             }
                         }
                     }
@@ -350,35 +311,32 @@ fun HomeScreen(
                             singleLine = true,
                             shape = RoundedCornerShape(16.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                                focusedBorderColor = EmeraldAccent,
+                                focusedContainerColor = liquidGlassFill(isDark),
+                                unfocusedContainerColor = liquidGlassFill(isDark),
+                                focusedBorderColor = accent,
                                 unfocusedBorderColor = glassBorder
                             )
                         )
                     }
 
-                    // Recent Documents List
+                    // Documents
                     if (filtered.isEmpty()) {
                         item {
                             Surface(
                                 shape = RoundedCornerShape(22.dp),
-                                color = MaterialTheme.colorScheme.surface,
+                                color = liquidGlassFill(isDark),
                                 border = BorderStroke(1.dp, glassBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 36.dp)
+                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 34.dp)
                                 ) {
                                     Box(
-                                        modifier = Modifier
-                                            .size(64.dp)
-                                            .clip(CircleShape)
-                                            .background(EmeraldAccent.copy(alpha = 0.14f)),
+                                        modifier = Modifier.size(64.dp).clip(CircleShape).background(accent.copy(alpha = 0.16f)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, tint = EmeraldAccent, modifier = Modifier.size(32.dp))
+                                        Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, tint = accent, modifier = Modifier.size(32.dp))
                                     }
                                     Spacer(Modifier.height(14.dp))
                                     Text(stringResource(R.string.empty_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -388,7 +346,7 @@ fun HomeScreen(
                                     Button(
                                         onClick = onStartCamera,
                                         shape = RoundedCornerShape(14.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldAccent, contentColor = Color(0xFF042F2E))
+                                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color(0xFF042F2E))
                                     ) {
                                         Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(6.dp))
@@ -399,16 +357,14 @@ fun HomeScreen(
                         }
                     } else {
                         item {
-                            Text(
-                                text = stringResource(R.string.recent_documents),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(start = 2.dp)
-                            )
+                            Text(stringResource(R.string.recent_documents), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 2.dp))
                         }
                         items(filtered, key = { it.id }) { doc ->
                             DocumentGlassCard(
                                 document = doc,
+                                isDark = isDark,
+                                accent = accent,
+                                secondary = secondary,
                                 borderColor = glassBorder,
                                 onOpen = { onOpenDocument(doc) },
                                 onShare = { onShareDocument(doc) },
@@ -417,116 +373,327 @@ fun HomeScreen(
                         }
                     }
                 }
-            } else {
-                // TAB 1: Dedicated Organized All Tools Hub
-                LazyColumn(
+
+                1 -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 110.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 112.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Column {
-                                Text(
-                                    text = stringResource(R.string.tools_section_title),
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = stringResource(R.string.tools_hub_subtitle),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Text(stringResource(R.string.tools_section_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.tools_hub_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            LanguageSwitchPill(
-                                label = stringResource(R.string.language_toggle),
-                                onClick = onToggleLanguage
-                            )
+                            LanguageSwitchPill(stringResource(R.string.language_toggle), onToggleLanguage)
                         }
                     }
-                    item { ToolCategoryCard(stringResource(R.string.cat_scan), scanTools, glassBorder) }
-                    item { ToolCategoryCard(stringResource(R.string.cat_convert), convertTools, glassBorder) }
-                    item { ToolCategoryCard(stringResource(R.string.cat_edit), editTools, glassBorder) }
+                    item { ToolCategoryCard(stringResource(R.string.cat_scan), scanTools, isDark, accent, glassBorder) }
+                    item { ToolCategoryCard(stringResource(R.string.cat_convert), convertTools, isDark, accent, glassBorder) }
+                    item { ToolCategoryCard(stringResource(R.string.cat_edit), editTools, isDark, accent, glassBorder) }
                 }
+
+                else -> AboutSettingsTab(
+                    settings = settings,
+                    allCatalog = allCatalog.filter { it.type != null },
+                    isDark = isDark,
+                    accent = accent,
+                    borderColor = glassBorder,
+                    onUpdateSettings = onUpdateSettings,
+                    onToggleLanguage = onToggleLanguage
+                )
             }
         }
 
-        // Floating Liquid Glass Bottom Navigation Capsule + Center Scan Button
-        Box(
+        // Floating iOS 27 Liquid Glass Capsule with SLIDING WATER DROPLET INDICATOR
+        Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 28.dp, vertical = 18.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = liquidGlassFill(isDark),
-                border = BorderStroke(1.2.dp, liquidRimBrush(isDark)),
-                shadowElevation = 14.dp,
-                modifier = Modifier.fillMaxWidth().height(66.dp)
+                border = BorderStroke(1.2.dp, liquidRimBrush(isDark, accent)),
+                shadowElevation = 12.dp,
+                modifier = Modifier.weight(1f).height(62.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxSize().padding(5.dp)
                 ) {
-                    NavTabItem(
-                        selected = activeTab == 0,
-                        icon = Icons.Rounded.FolderOpen,
-                        label = stringResource(R.string.nav_files),
-                        modifier = Modifier.weight(1f),
-                        onClick = { activeTab = 0 }
+                    val tabWidth = maxWidth / 3
+                    // Spring-physics Liquid Glass water-droplet offset!
+                    val dropletOffset by animateDpAsState(
+                        targetValue = tabWidth * activeTab,
+                        animationSpec = spring(
+                            dampingRatio = 0.62f,
+                            stiffness = Spring.StiffnessMediumLow
+                        ),
+                        label = "droplet_slide"
                     )
 
-                    // Iconic Center Camera Shutter FAB
+                    // Sliding Specular Water Droplet Pill
                     Box(
                         modifier = Modifier
-                            .size(50.dp)
-                            .clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(EmeraldAccent, CyanGlow)))
-                            .clickable(onClick = onStartCamera),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Rounded.CameraAlt,
-                            contentDescription = stringResource(R.string.action_scan_camera),
-                            tint = Color(0xFF042F2E),
-                            modifier = Modifier.size(25.dp)
-                        )
-                    }
-
-                    NavTabItem(
-                        selected = activeTab == 1,
-                        icon = Icons.Rounded.Apps,
-                        label = stringResource(R.string.nav_tools),
-                        modifier = Modifier.weight(1f),
-                        onClick = { activeTab = 1 }
+                            .offset(x = dropletOffset)
+                            .width(tabWidth)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        accent.copy(alpha = if (isDark) 0.34f else 0.28f),
+                                        secondary.copy(alpha = if (isDark) 0.22f else 0.16f)
+                                    )
+                                )
+                            )
+                            .border(
+                                1.dp,
+                                Brush.verticalGradient(
+                                    listOf(Color.White.copy(alpha = 0.68f), accent.copy(alpha = 0.32f))
+                                ),
+                                RoundedCornerShape(999.dp)
+                            )
                     )
+
+                    Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                        NavTabItem(activeTab == 0, Icons.Rounded.FolderOpen, stringResource(R.string.nav_files), accent, Modifier.weight(1f)) { activeTab = 0 }
+                        NavTabItem(activeTab == 1, Icons.Rounded.Apps, stringResource(R.string.nav_tools), accent, Modifier.weight(1f)) { activeTab = 1 }
+                        NavTabItem(activeTab == 2, Icons.Rounded.Info, stringResource(R.string.nav_about), accent, Modifier.weight(1f)) { activeTab = 2 }
+                    }
+                }
+            }
+
+            // Iconic Liquid Glass Camera Orb right next to capsule
+            Box(
+                modifier = Modifier
+                    .size(58.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(accent, secondary)))
+                    .border(1.5.dp, Color.White.copy(alpha = 0.65f), CircleShape)
+                    .clickable(onClick = onStartCamera),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.CameraAlt, contentDescription = stringResource(R.string.action_scan_camera), tint = Color(0xFF042F2E), modifier = Modifier.size(26.dp))
+            }
+        }
+
+        if (isBusy) {
+            Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
+                Surface(shape = RoundedCornerShape(18.dp), color = ObsidianNavy, border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))) {
+                    Row(modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(color = accent, strokeWidth = 3.dp, modifier = Modifier.size(24.dp))
+                        Spacer(Modifier.width(14.dp))
+                        Text(stringResource(R.string.processing), color = Color.White, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutSettingsTab(
+    settings: AppSettings,
+    allCatalog: List<ToolIconItem>,
+    isDark: Boolean,
+    accent: Color,
+    borderColor: Color,
+    onUpdateSettings: (AppSettings) -> Unit,
+    onToggleLanguage: () -> Unit
+) {
+    var expandGuide by remember { mutableStateOf(true) }
+    var expandWhatsNew by remember { mutableStateOf(true) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // App Identity Card
+        item {
+            Surface(shape = RoundedCornerShape(22.dp), color = liquidGlassFill(isDark), border = BorderStroke(1.dp, borderColor), modifier = Modifier.fillMaxWidth()) {
+                Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(settings.logoStyle.drawableRes),
+                        contentDescription = null,
+                        modifier = Modifier.size(58.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodySmall, color = accent, fontWeight = FontWeight.SemiBold)
+                        Text("SHA-256: 58:47:02:93:…:E6:41", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    LanguageSwitchPill(stringResource(R.string.language_toggle), onToggleLanguage)
                 }
             }
         }
 
-        // Busy Loading Overlay
-        if (isBusy) {
-            Box(
-                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = ObsidianNavy,
-                    border = BorderStroke(1.dp, EmeraldAccent.copy(alpha = 0.4f))
-                ) {
+        // Theme Mode & Accent Colors
+        item {
+            Surface(shape = RoundedCornerShape(22.dp), color = liquidGlassFill(isDark), border = BorderStroke(1.dp, borderColor), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Palette, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.settings_appearance), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ThemeMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = settings.themeMode == mode,
+                                onClick = { onUpdateSettings(settings.copy(themeMode = mode)) },
+                                label = { Text(stringResource(mode.labelRes)) },
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = accent.copy(alpha = 0.22f))
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(stringResource(R.string.settings_accent_color), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        AccentPalette.entries.forEach { pal ->
+                            val selected = settings.accentPalette == pal
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(Brush.linearGradient(listOf(pal.primaryColor, pal.secondaryColor)))
+                                    .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.onSurface else Color.White.copy(alpha = 0.5f), CircleShape)
+                                    .clickable { onUpdateSettings(settings.copy(accentPalette = pal)) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (selected) Icon(Icons.Rounded.Check, contentDescription = null, tint = Color(0xFF042F2E), modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Logo Style Switcher (4 custom styles!)
+        item {
+            Surface(shape = RoundedCornerShape(22.dp), color = liquidGlassFill(isDark), border = BorderStroke(1.dp, borderColor), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(stringResource(R.string.settings_logo_style), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(10.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        LogoStyle.entries.forEach { style ->
+                            val sel = settings.logoStyle == style
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (sel) accent.copy(alpha = 0.16f) else Color.Transparent)
+                                    .border(if (sel) 1.5.dp else 0.dp, if (sel) accent else Color.Transparent, RoundedCornerShape(14.dp))
+                                    .clickable { onUpdateSettings(settings.copy(logoStyle = style)) }
+                                    .padding(8.dp)
+                            ) {
+                                Image(painter = painterResource(style.drawableRes), contentDescription = null, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)))
+                                Spacer(Modifier.height(4.dp))
+                                Text(stringResource(style.labelRes), style = MaterialTheme.typography.labelSmall, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Quick Access Customizer
+        item {
+            Surface(shape = RoundedCornerShape(22.dp), color = liquidGlassFill(isDark), border = BorderStroke(1.dp, borderColor), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Tune, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.customize_quick), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.customize_quick_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
+                    allCatalog.chunked(3).forEach { row ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            row.forEach { item ->
+                                val t = item.type ?: return@forEach
+                                val checked = settings.quickTools.contains(t)
+                                FilterChip(
+                                    selected = checked,
+                                    onClick = {
+                                        val updated = if (checked && settings.quickTools.size > 1) {
+                                            settings.quickTools - t
+                                        } else if (!checked) {
+                                            settings.quickTools + t
+                                        } else settings.quickTools
+                                        onUpdateSettings(settings.copy(quickTools = updated))
+                                    },
+                                    label = { Text(stringResource(item.titleRes), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall) },
+                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = accent.copy(alpha = 0.22f)),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }
+        }
+
+        // What's New Changelog
+        item {
+            Surface(shape = RoundedCornerShape(22.dp), color = liquidGlassFill(isDark), border = BorderStroke(1.dp, borderColor), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxWidth().clickable { expandWhatsNew = !expandWhatsNew },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        CircularProgressIndicator(color = EmeraldAccent, strokeWidth = 3.dp, modifier = Modifier.size(24.dp))
-                        Spacer(Modifier.width(14.dp))
-                        Text(stringResource(R.string.processing), color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.NewReleases, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.whats_new_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        }
+                        Icon(if (expandWhatsNew) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null)
+                    }
+                    AnimatedVisibility(visible = expandWhatsNew) {
+                        Text(
+                            text = stringResource(R.string.whats_new_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 10.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Full User Guide (HDSD)
+        item {
+            Surface(shape = RoundedCornerShape(22.dp), color = liquidGlassFill(isDark), border = BorderStroke(1.dp, borderColor), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { expandGuide = !expandGuide },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.guide_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        }
+                        Icon(if (expandGuide) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null)
+                    }
+                    AnimatedVisibility(visible = expandGuide) {
+                        Text(
+                            text = stringResource(R.string.guide_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 10.dp)
+                        )
                     }
                 }
             }
@@ -539,64 +706,59 @@ private fun NavTabItem(
     selected: Boolean,
     icon: ImageVector,
     label: String,
+    accent: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
-        modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (selected) EmeraldAccent.copy(alpha = 0.16f) else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(vertical = 7.dp, horizontal = 8.dp)
+        modifier = modifier.fillMaxHeight().clip(RoundedCornerShape(999.dp)).clickable(onClick = onClick)
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = if (selected) EmeraldAccent else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(22.dp)
+            tint = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(21.dp)
         )
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(1.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) EmeraldAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1
         )
     }
 }
 
 @Composable
-private fun QuickChipCard(item: ToolIconItem, borderColor: Color) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, borderColor),
-        shadowElevation = 2.dp,
-        modifier = Modifier.width(86.dp).clickable(onClick = item.action)
+private fun QuickChipClean(item: ToolIconItem, isDark: Boolean) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .width(86.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(liquidGlassFill(isDark))
+            .border(1.dp, if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.9f), RoundedCornerShape(18.dp))
+            .clickable(onClick = item.action)
+            .padding(vertical = 12.dp, horizontal = 6.dp)
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp)
+        Box(
+            modifier = Modifier.size(42.dp).clip(CircleShape).background(item.tint.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier.size(40.dp).clip(CircleShape).background(item.bgTint),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(item.icon, contentDescription = null, tint = item.tint, modifier = Modifier.size(20.dp))
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(item.titleRes),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
+            Icon(item.icon, contentDescription = null, tint = item.tint, modifier = Modifier.size(21.dp))
         }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(item.titleRes),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -604,28 +766,15 @@ private fun QuickChipCard(item: ToolIconItem, borderColor: Color) {
 private fun ToolCategoryCard(
     title: String,
     items: List<ToolIconItem>,
+    isDark: Boolean,
+    accent: Color,
     borderColor: Color
 ) {
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, borderColor),
-        shadowElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    Surface(shape = RoundedCornerShape(22.dp), color = liquidGlassFill(isDark), border = BorderStroke(1.dp, borderColor), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(
-                    text = "${items.size}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = EmeraldAccent,
-                    fontWeight = FontWeight.Bold
-                )
+                Text("${items.size}", style = MaterialTheme.typography.labelSmall, color = accent, fontWeight = FontWeight.Bold)
             }
             items.chunked(4).forEachIndexed { rowIdx, rowItems ->
                 if (rowIdx > 0) Spacer(Modifier.height(14.dp))
@@ -633,26 +782,13 @@ private fun ToolCategoryCard(
                     rowItems.forEach { item ->
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable(onClick = item.action)
-                                .padding(vertical = 4.dp, horizontal = 2.dp)
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClick = item.action).padding(vertical = 4.dp, horizontal = 2.dp)
                         ) {
-                            Box(
-                                modifier = Modifier.size(50.dp).clip(CircleShape).background(item.bgTint),
-                                contentAlignment = Alignment.Center
-                            ) {
+                            Box(modifier = Modifier.size(50.dp).clip(CircleShape).background(item.tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
                                 Icon(item.icon, contentDescription = null, tint = item.tint, modifier = Modifier.size(24.dp))
                             }
                             Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = stringResource(item.titleRes),
-                                style = MaterialTheme.typography.labelSmall,
-                                textAlign = TextAlign.Center,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Text(stringResource(item.titleRes), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
@@ -663,57 +799,37 @@ private fun ToolCategoryCard(
 }
 
 @Composable
-private fun StatBadge(text: String) {
-    Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = Color.White.copy(alpha = 0.10f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
-    ) {
-        Text(
-            text = text,
-            color = EmeraldAccent,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-        )
+private fun StatBadge(text: String, accent: Color) {
+    Surface(shape = RoundedCornerShape(999.dp), color = Color.White.copy(alpha = 0.10f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))) {
+        Text(text = text, color = accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
     }
 }
 
 @Composable
 private fun DocumentGlassCard(
     document: ScanDocument,
+    isDark: Boolean,
+    accent: Color,
+    secondary: Color,
     borderColor: Color,
     onOpen: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit
 ) {
     val dateLabel = remember(document.createdAtMillis) {
-        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-            .format(Date(document.createdAtMillis))
+        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(document.createdAtMillis))
     }
     val sizeLabel = remember(document.fileSizeBytes) {
         if (document.fileSizeBytes > 0) PdfToolkit.formatFileSize(document.fileSizeBytes) else ""
     }
 
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, borderColor),
-        shadowElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    Surface(shape = RoundedCornerShape(18.dp), color = liquidGlassFill(isDark), border = BorderStroke(1.dp, borderColor), modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Brush.linearGradient(listOf(EmeraldAccent.copy(alpha = 0.22f), CyanGlow.copy(alpha = 0.16f)))),
+                modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(accent.copy(alpha = 0.22f), secondary.copy(alpha = 0.16f)))),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Description, contentDescription = null, tint = EmeraldAccent)
+                Icon(Icons.Rounded.Description, contentDescription = null, tint = accent)
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -726,13 +842,7 @@ private fun DocumentGlassCard(
                 }
                 Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (document.sha256.isNotBlank()) {
-                    Text(
-                        text = "${stringResource(R.string.sha256_label)}: ${document.sha256.take(16)}…",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = EmeraldAccent,
-                        maxLines = 1
-                    )
+                    Text("${stringResource(R.string.sha256_label)}: ${document.sha256.take(16)}…", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = accent, maxLines = 1)
                 }
             }
             IconButton(onClick = onShare) {

@@ -153,4 +153,36 @@
     <string name="quick_access_title">Quick Access</string>
     <string name="see_all_tools">See all</string>
     <string name="tools_hub_subtitle">19 offline tools organized by workflow</string>
+    <!-- v2.0.0 Major Update -->
+    <string name="camera_error_title">Camera could not start</string>
+    <string name="nav_about">About</string>
+    <string name="quick_edit_title">Quick Edit PDF</string>
+    <string name="customize_quick">Customize Quick Access</string>
+    <string name="customize_quick_hint">Select which tools appear on the Home shortcut strip.</string>
+    <string name="settings_appearance">Appearance &amp; Theme</string>
+    <string name="settings_accent_color">Accent Color</string>
+    <string name="settings_logo_style">App Logo Style</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="accent_emerald">Emerald</string>
+    <string name="accent_cyan">Cyan</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_amber">Amber</string>
+    <string name="accent_rose">Rose</string>
+    <string name="logo_emerald">Emerald</string>
+    <string name="logo_cyan">Cyan</string>
+    <string name="logo_violet">Violet</string>
+    <string name="logo_gold">Gold</string>
+    <string name="logo_style_dialog_title">Logo Watermark Options</string>
+    <string name="logo_pos_center">Center</string>
+    <string name="logo_pos_tiled">Tiled Grid</string>
+    <string name="logo_pos_corner">Corner</string>
+    <string name="logo_pos_header">Header</string>
+    <string name="logo_opacity_label">Opacity: %1$d%%</string>
+    <string name="logo_size_label">Size: %1$d%%</string>
+    <string name="whats_new_title">What\'s New?</string>
+    <string name="whats_new_body">v2.0.0:\n• Fixed camera crash (safe ImageProxy pipeline).\n• iOS Liquid Glass sliding water-droplet tab indicator.\n• Built-in PDF Preview &amp; Quick Edit toolbar.\n• Customizable Quick Access, 5 accent colors, Light/Dark/System themes, and 4 logo styles.\n• Logo watermark placement styles (Center, Tiled, Corner, Header) with opacity &amp; size sliders.\n• Added About App, Full User Guide (HDSD) &amp; Changelog.\n\nv1.5.0:\n• On-device ML Kit OCR, QR Scanner, AES-128 PDF Lock, Word (.docx) &amp; Excel (.csv) export.</string>
+    <string name="guide_title">User Guide (HDSD)</string>
+    <string name="guide_body">1. Camera Scan: Tap the glowing camera orb. Toggle Auto/Manual capture at the top. Auto captures automatically when the document is steady inside the green frame.\n2. Multi-Axis Warp &amp; Fold Flattening: In Review, tap Tune. Drag 4 green corners or 4 cyan edge midpoints for Photoshop-style skew. Switch to Fold Warp to add multiple vertical/horizontal Gaussian crease axes.\n3. Colored Paper &amp; Smart Fill: Use Colored Paper filter for pastel/yellow/blue paper, and Paper Fill to pad missing borders using the real sampled paper tone.\n4. PDF Preview &amp; Quick Edit: Tap any saved PDF on the Home tab to preview every page and apply Split, Compress, Logo Watermark, Remove Stamp, Sign, Lock AES-128, or Print directly.</string>
 </resources>

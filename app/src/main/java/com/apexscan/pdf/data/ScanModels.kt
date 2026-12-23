@@ -124,4 +124,5 @@ sealed interface AppScreen {
     data object Review : AppScreen
     data class Transform(val pageIndex: Int) : AppScreen
     data object SignaturePad : AppScreen
+    data class PdfPreview(val document: ScanDocument) : AppScreen
 }

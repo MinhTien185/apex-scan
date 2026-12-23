@@ -138,7 +138,9 @@ object PdfExtendedToolkit {
         pdfUri: Uri,
         logoUri: Uri,
         exportsDir: File,
-        alpha: Int = 78
+        alpha: Int = 85,
+        scaleFraction: Float = 0.36f,
+        placement: com.apexscan.pdf.data.LogoPlacement = com.apexscan.pdf.data.LogoPlacement.CENTER
     ): ScanDocument {
         val logoBytes = context.contentResolver.openInputStream(logoUri)?.use { it.readBytes() }
             ?: error("Cannot read logo image.")
@@ -168,19 +170,49 @@ object PdfExtendedToolkit {
                             c.drawBitmap(bmp, null, Rect(0, 0, pdfW, pdfH), null)
                             bmp.recycle()
 
-                            val logoW = pdfW * 0.38f
-                            val logoScale = logoW / rawLogo.width.toFloat()
-                            val logoH = rawLogo.height * logoScale
-                            val dst = RectF(
-                                (pdfW - logoW) / 2f,
-                                (pdfH - logoH) / 2f,
-                                (pdfW + logoW) / 2f,
-                                (pdfH + logoH) / 2f
-                            )
+                            val clampedScale = scaleFraction.coerceIn(0.14f, 0.72f)
+                            val logoW = pdfW * clampedScale
+                            val logoH = rawLogo.height * (logoW / rawLogo.width.toFloat().coerceAtLeast(1f))
                             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                                this.alpha = alpha.coerceIn(25, 220)
+                                this.alpha = alpha.coerceIn(20, 235)
                             }
-                            c.drawBitmap(rawLogo, null, dst, paint)
+                            when (placement) {
+                                com.apexscan.pdf.data.LogoPlacement.CENTER -> {
+                                    val dst = RectF((pdfW - logoW) / 2f, (pdfH - logoH) / 2f, (pdfW + logoW) / 2f, (pdfH + logoH) / 2f)
+                                    c.drawBitmap(rawLogo, null, dst, paint)
+                                }
+                                com.apexscan.pdf.data.LogoPlacement.CORNER_BR -> {
+                                    val pad = 28f
+                                    val cw = logoW * 0.65f
+                                    val ch = logoH * 0.65f
+                                    val dst = RectF(pdfW - cw - pad, pdfH - ch - pad, pdfW - pad, pdfH - pad)
+                                    c.drawBitmap(rawLogo, null, dst, paint)
+                                }
+                                com.apexscan.pdf.data.LogoPlacement.HEADER -> {
+                                    val cw = logoW * 0.72f
+                                    val ch = logoH * 0.72f
+                                    val dst = RectF((pdfW - cw) / 2f, 24f, (pdfW + cw) / 2f, 24f + ch)
+                                    c.drawBitmap(rawLogo, null, dst, paint)
+                                }
+                                com.apexscan.pdf.data.LogoPlacement.TILED -> {
+                                    val tw = logoW * 0.55f
+                                    val th = logoH * 0.55f
+                                    val stepX = (pdfW / 2.2f).coerceAtLeast(tw + 24f)
+                                    val stepY = (pdfH / 3.2f).coerceAtLeast(th + 30f)
+                                    c.save()
+                                    c.rotate(-22f, pdfW / 2f, pdfH / 2f)
+                                    var yy = -pdfH * 0.1f
+                                    while (yy < pdfH * 1.15f) {
+                                        var xx = -pdfW * 0.1f
+                                        while (xx < pdfW * 1.15f) {
+                                            c.drawBitmap(rawLogo, null, RectF(xx, yy, xx + tw, yy + th), paint)
+                                            xx += stepX
+                                        }
+                                        yy += stepY
+                                    }
+                                    c.restore()
+                                }
+                            }
                             outDoc.finishPage(newPage)
                         }
                     }
