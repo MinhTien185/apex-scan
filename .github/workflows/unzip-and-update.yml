@@ -1,64 +1,85 @@
-name: Unzip and Update Project
+name: Unzip and Update
 
 on:
   push:
+    branches: [ main ]
     paths:
       - 'ApexScan-PDF-Android.zip'
+      - 'ApexScan-PDF-Android (*).zip'
+      - 'ApexScan-PDF-Android*.zip'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  unzip-update:
+  unzip:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository (SHA-256 compatible)
+      - name: Checkout repository
         run: |
+          git config --global --add safe.directory "$PWD"
           git clone --depth=1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
 
-      - name: Extract ApexScan-PDF-Android.zip and update files
+      - name: Find, extract newest zip & remove uploaded zips
         run: |
-          if [ ! -f "ApexScan-PDF-Android.zip" ]; then
-            echo "Không tìm thấy ApexScan-PDF-Android.zip ở thư mục gốc."
-            exit 0
-          fi
+          python3 - << 'PY'
+          import os, re, shutil, zipfile, glob
 
-          rm -rf /tmp/extracted
-          unzip -o "ApexScan-PDF-Android.zip" -d /tmp/extracted
+          # Match ApexScan-PDF-Android.zip and ApexScan-PDF-Android (1).zip, etc.
+          pattern = re.compile(r'^ApexScan-PDF-Android(\s*\(\d+\))?\.zip$', re.IGNORECASE)
+          candidates = [f for f in os.listdir('.') if os.path.isfile(f) and pattern.match(f)]
 
-          if [ -d "/tmp/extracted/ApexScan-PDF" ]; then
-            SRC="/tmp/extracted/ApexScan-PDF"
-          else
-            SRC="/tmp/extracted"
-          fi
+          if not candidates:
+              raise SystemExit("Không tìm thấy file ApexScan-PDF-Android*.zip ở thư mục gốc.")
 
-          # Cập nhật toàn bộ mã nguồn & tài nguyên (bỏ qua .github để tránh lỗi quyền workflow của GITHUB_TOKEN)
-          for item in "$SRC"/*; do
-            name="$(basename "$item")"
-            if [ "$name" = ".github" ]; then
-              continue
-            fi
-            rm -rf "$name"
-            cp -rf "$item" .
-          done
+          # Pick the most recently modified zip (highest copy number as tiebreaker)
+          def sort_key(name):
+              m = re.search(r'\((\d+)\)', name)
+              num = int(m.group(1)) if m else 0
+              return (os.path.getmtime(name), num)
 
-          if [ -f "$SRC/.gitignore" ]; then
-            cp -f "$SRC/.gitignore" .gitignore
-          fi
+          candidates.sort(key=sort_key, reverse=True)
+          target_zip = candidates[0]
+          print(f"Đang giải nén file: {target_zip}")
 
-          # Xóa file zip sau khi giải nén xong
-          rm -f "ApexScan-PDF-Android.zip"
+          stage = "_unzip_stage"
+          if os.path.exists(stage):
+              shutil.rmtree(stage)
+          os.makedirs(stage, exist_ok=True)
 
-      - name: Commit and push updated files
+          with zipfile.ZipFile(target_zip, "r") as zf:
+              zf.extractall(stage)
+
+          # Copy extracted files into repo root, skipping .git and .github
+          for root, dirs, files in os.walk(stage):
+              rel_root = os.path.relpath(root, stage)
+              if rel_root.startswith(".git") or rel_root.startswith(".github"):
+                  dirs[:] = []
+                  continue
+              dest_root = "." if rel_root == "." else rel_root
+              os.makedirs(dest_root, exist_ok=True)
+              for fn in files:
+                  src = os.path.join(root, fn)
+                  dst = os.path.join(dest_root, fn)
+                  shutil.copy2(src, dst)
+
+          shutil.rmtree(stage)
+
+          # Delete all matched uploaded zip files
+          for z in candidates:
+              os.remove(z)
+              print(f"Đã xóa file zip tạm: {z}")
+          PY
+
+      - name: Commit and push updated source
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then
-            echo "Không có thay đổi nào cần cập nhật."
-          else
-            git commit -m "Update project files from ApexScan-PDF-Android.zip"
-            git push
+            echo "Không có thay đổi mới."
+            exit 0
           fi
+          git commit -m "chore: auto-unzip ApexScan PDF update"
+          git push origin "${{ github.ref_name }}"
