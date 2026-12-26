@@ -370,7 +370,7 @@ fun SignaturePadScreen(
             ) {
                 Icon(Icons.Rounded.Check, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.action_continue), fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.action_apply_signature), fontWeight = FontWeight.Bold)
             }
         }
     }

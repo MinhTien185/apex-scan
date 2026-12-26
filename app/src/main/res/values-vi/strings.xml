@@ -211,7 +211,7 @@
     <string name="tool_logo_short">Logo</string>
     <string name="tool_stamp_short">Xóa dấu</string>
     <string name="tool_print">In</string>
-    <string name="action_continue">Xác nhận chữ ký</string>
+    <string name="action_apply_signature">Xác nhận chữ ký</string>
     <string name="logo_default_light">Mặc định</string>
     <string name="logo_default_dark">Mặc định tối</string>
     <string name="logo_liquid_light">Liquid Light</string>

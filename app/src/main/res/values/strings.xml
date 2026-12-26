@@ -211,7 +211,7 @@
     <string name="tool_logo_short">Logo</string>
     <string name="tool_stamp_short">De-stamp</string>
     <string name="tool_print">Print</string>
-    <string name="action_continue">Apply Signature</string>
+    <string name="action_apply_signature">Apply Signature</string>
     <string name="logo_default_light">Default</string>
     <string name="logo_default_dark">Default Dark</string>
     <string name="logo_liquid_light">Liquid Light</string>
