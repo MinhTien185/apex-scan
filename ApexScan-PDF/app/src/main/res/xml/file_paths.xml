@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<paths>
-    <files-path name="scanned_pdfs" path="exports/" />
-    <files-path name="scanned_pages" path="pages/" />
-    <cache-path name="cache_exports" path="exports/" />
-</paths>
