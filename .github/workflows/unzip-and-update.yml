@@ -60,6 +60,9 @@ jobs:
               dest_root = "." if rel_root == "." else rel_root
               os.makedirs(dest_root, exist_ok=True)
               for fn in files:
+                  if fn.lower().endswith(".zip"):
+                      print(f"Bỏ qua file zip lồng bên trong: {fn}")
+                      continue
                   src = os.path.join(root, fn)
                   dst = os.path.join(dest_root, fn)
                   shutil.copy2(src, dst)
