@@ -9,7 +9,3 @@
 .externalNativeBuild
 .cxx
 *.apk.tmp
-*.jks
-*.keystore
-keystore.properties
-app/signing/

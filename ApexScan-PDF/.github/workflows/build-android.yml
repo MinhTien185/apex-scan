@@ -59,7 +59,7 @@ jobs:
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "code=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
 
-      - name: Prepare signing keystore from GitHub Secrets
+      - name: Prepare signing keystore (repo file or GitHub Secrets)
         shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -68,13 +68,17 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           mkdir -p app/signing signing
-          if [ -z "${KEYSTORE_BASE64}" ] || [ -z "${KEYSTORE_PASSWORD}" ] || [ -z "${KEY_ALIAS}" ]; then
-            echo "ERROR: Missing required signing secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS)." >&2
-            echo "Add them in GitHub -> Settings -> Secrets and variables -> Actions." >&2
+          if [ -f "app/signing/apexscan-fixed.jks" ]; then
+            echo "Using existing repository keystore: app/signing/apexscan-fixed.jks"
+          elif [ -n "${KEYSTORE_BASE64}" ] && [ -n "${KEYSTORE_PASSWORD}" ] && [ -n "${KEY_ALIAS}" ] && [ -n "${KEY_PASSWORD}" ]; then
+            printf '%s' "${KEYSTORE_BASE64}" | tr -d '\n\r ' | base64 --decode > app/signing/apexscan-fixed.jks
+            echo "Loaded signing keystore from GitHub Secrets."
+          else
+            echo "ERROR: No signing keystore found." >&2
+            echo "Either commit app/signing/apexscan-fixed.jks + keystore.properties in your private repo," >&2
+            echo "or add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD in GitHub Secrets." >&2
             exit 1
           fi
-          echo "${KEYSTORE_BASE64}" | base64 --decode > app/signing/apexscan-fixed.jks
-          echo "Loaded signing keystore from GitHub Secrets." 
 
       - name: Build signed Release & Debug APKs
         env:
