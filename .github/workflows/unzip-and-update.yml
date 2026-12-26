@@ -17,23 +17,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        run: |
-          git config --global --add safe.directory "$PWD"
-          git clone --depth=1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
+        uses: actions/checkout@v6
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          fetch-depth: 1
 
       - name: Find, extract newest zip & remove uploaded zips
         run: |
           python3 - << 'PY'
-          import os, re, shutil, zipfile, glob
+          import os, re, shutil, zipfile
 
-          # Match ApexScan-PDF-Android.zip and ApexScan-PDF-Android (1).zip, etc.
           pattern = re.compile(r'^ApexScan-PDF-Android(\s*\(\d+\))?\.zip$', re.IGNORECASE)
           candidates = [f for f in os.listdir('.') if os.path.isfile(f) and pattern.match(f)]
 
           if not candidates:
               raise SystemExit("Không tìm thấy file ApexScan-PDF-Android*.zip ở thư mục gốc.")
 
-          # Pick the most recently modified zip (highest copy number as tiebreaker)
           def sort_key(name):
               m = re.search(r'\((\d+)\)', name)
               num = int(m.group(1)) if m else 0
@@ -51,9 +51,15 @@ jobs:
           with zipfile.ZipFile(target_zip, "r") as zf:
               zf.extractall(stage)
 
-          # Copy extracted files into repo root, skipping .git and .github
-          for root, dirs, files in os.walk(stage):
-              rel_root = os.path.relpath(root, stage)
+          # Strip single top-level wrapper folder (e.g. ApexScan-PDF/) if present
+          entries = [e for e in os.listdir(stage) if e != "__MACOSX"]
+          copy_root = stage
+          if len(entries) == 1 and os.path.isdir(os.path.join(stage, entries[0])):
+              copy_root = os.path.join(stage, entries[0])
+              print(f"Tự bỏ thư mục bọc ngoài: {entries[0]}/")
+
+          for root, dirs, files in os.walk(copy_root):
+              rel_root = os.path.relpath(root, copy_root)
               if rel_root.startswith(".git") or rel_root.startswith(".github"):
                   dirs[:] = []
                   continue
@@ -69,7 +75,6 @@ jobs:
 
           shutil.rmtree(stage)
 
-          # Delete all matched uploaded zip files
           for z in candidates:
               os.remove(z)
               print(f"Đã xóa file zip tạm: {z}")

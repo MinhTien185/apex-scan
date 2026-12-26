@@ -1,4 +1,4 @@
-name: Build, Sign (SHA-256) & Organize Release
+name: Build, Sign (SHA-256) & Auto-Release
 
 on:
   push:
@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'Version name (e.g. 1.0.1)'
+        description: 'Version name (leave empty to read from build.gradle.kts)'
         required: false
-        default: '1.0.0'
+        default: ''
       commit_releases_to_repo:
         description: 'Commit organized release folder back to repo?'
         type: boolean
@@ -53,12 +53,13 @@ jobs:
         id: meta
         shell: bash
         run: |
-          if [ -n "${{ github.event.inputs.version_name }}" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ github.event.inputs.version_name }}" ]; then
             VERSION="${{ github.event.inputs.version_name }}"
           elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VERSION="${GITHUB_REF#refs/tags/v}"
           else
-            VERSION="1.0.${GITHUB_RUN_NUMBER}"
+            GRADLE_VERSION=$(sed -nE 's/.*versionName[^"]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1 || true)
+            VERSION="${GRADLE_VERSION:-1.0.${GITHUB_RUN_NUMBER}}"
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "code=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
@@ -105,28 +106,21 @@ jobs:
           echo "Verifying: $RELEASE_APK"
           "$APKSIGNER" verify --verbose --print-certs "$RELEASE_APK" | tee signing/APKSIGNER_VERIFY.txt
 
-      - name: Unzip & organize release artifacts into folders
+      - name: Organize release artifacts (no nested zip)
         shell: bash
         run: |
           chmod +x scripts/organize_release.sh
           ./scripts/organize_release.sh "${{ steps.meta.outputs.version }}"
           cp signing/APKSIGNER_VERIFY.txt "releases/v${{ steps.meta.outputs.version }}/metadata/APKSIGNER_VERIFY.txt" || true
 
-      - name: Package organized folder as ZIP artifact
-        shell: bash
-        run: |
-          VERSION="${{ steps.meta.outputs.version }}"
-          (cd releases && zip -r "../ApexScan-PDF-v${VERSION}-organized.zip" "v${VERSION}" -x "*.zip")
-          sha256sum "ApexScan-PDF-v${VERSION}-organized.zip" > "ApexScan-PDF-v${VERSION}-organized.zip.sha256"
-
-      - name: Upload workflow artifacts
+      - name: Upload workflow artifacts (single clean zip from GitHub Actions)
         uses: actions/upload-artifact@v4
         with:
           name: ApexScan-PDF-v${{ steps.meta.outputs.version }}
           path: |
-            releases/v${{ steps.meta.outputs.version }}/
-            ApexScan-PDF-v${{ steps.meta.outputs.version }}-organized.zip
-            ApexScan-PDF-v${{ steps.meta.outputs.version }}-organized.zip.sha256
+            releases/v${{ steps.meta.outputs.version }}/apk/*.apk
+            releases/v${{ steps.meta.outputs.version }}/checksums/SHA256SUMS.txt
+            releases/v${{ steps.meta.outputs.version }}/metadata/
 
       - name: Commit organized release folder to GitHub repository
         if: github.event_name != 'pull_request' && (github.event.inputs.commit_releases_to_repo != 'false')
@@ -143,15 +137,17 @@ jobs:
             echo "No new changes to commit."
           fi
 
-      - name: Publish GitHub Release
+      - name: Publish GitHub Release automatically
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.meta.outputs.version }}
           name: ApexScan PDF v${{ steps.meta.outputs.version }}
+          draft: false
+          prerelease: false
+          make_latest: "true"
+          generate_release_notes: true
           files: |
             releases/v${{ steps.meta.outputs.version }}/apk/*.apk
             releases/v${{ steps.meta.outputs.version }}/checksums/SHA256SUMS.txt
-            ApexScan-PDF-v${{ steps.meta.outputs.version }}-organized.zip
-            ApexScan-PDF-v${{ steps.meta.outputs.version }}-organized.zip.sha256
-          generate_release_notes: true
+            releases/v${{ steps.meta.outputs.version }}/metadata/APKSIGNER_VERIFY.txt
