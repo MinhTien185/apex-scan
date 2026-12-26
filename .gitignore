@@ -9,3 +9,5 @@
 .externalNativeBuild
 .cxx
 *.apk.tmp
+*.jks
+keystore.properties
