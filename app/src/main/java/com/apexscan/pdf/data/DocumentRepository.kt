@@ -1,14 +1,24 @@
 package com.apexscan.pdf.data
 
 import android.content.Context
+import androidx.core.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 
 class DocumentRepository(private val context: Context) {
 
     private val indexFile: File by lazy {
         File(context.filesDir, "documents_index.json")
+    }
+
+    private val indexBackupFile: File by lazy {
+        File(context.filesDir, "documents_index.json.bak")
+    }
+
+    private val atomicIndex: AtomicFile by lazy {
+        AtomicFile(indexFile)
     }
 
     val pagesDir: File by lazy {
@@ -20,9 +30,26 @@ class DocumentRepository(private val context: Context) {
     }
 
     fun loadDocuments(): List<ScanDocument> {
-        if (!indexFile.exists()) return emptyList()
+        if (!indexFile.exists() && !indexBackupFile.exists()) return emptyList()
+        val primary = parseIndex(atomicIndex)
+        if (primary != null) return primary
+
+        // Fallback to backup copy if main index was corrupted — never silently wipe history
+        if (indexBackupFile.exists()) {
+            val backup = parseIndex(AtomicFile(indexBackupFile))
+            if (backup != null) {
+                persist(backup)
+                return backup
+            }
+        }
+        return emptyList()
+    }
+
+    private fun parseIndex(target: AtomicFile): List<ScanDocument>? {
         return runCatching {
-            val array = JSONArray(indexFile.readText(Charsets.UTF_8))
+            val raw = String(target.readFully(), Charsets.UTF_8)
+            if (raw.isBlank()) return emptyList()
+            val array = JSONArray(raw)
             buildList {
                 for (i in 0 until array.length()) {
                     val obj = array.getJSONObject(i)
@@ -43,7 +70,7 @@ class DocumentRepository(private val context: Context) {
                     }
                 }
             }.sortedByDescending { it.createdAtMillis }
-        }.getOrDefault(emptyList())
+        }.getOrNull()
     }
 
     fun saveDocument(doc: ScanDocument): List<ScanDocument> {
@@ -53,13 +80,25 @@ class DocumentRepository(private val context: Context) {
         return updated
     }
 
-    fun deleteDocument(docId: String): List<ScanDocument> {
+    /**
+     * Soft-delete entry from index only (file stays on disk until commitDeleteFile is called
+     * so Snackbar "Undo" can restore it safely without losing data).
+     */
+    fun removeDocumentFromIndex(docId: String): Pair<ScanDocument?, List<ScanDocument>> {
         val current = loadDocuments()
-        current.find { it.id == docId }?.let { target ->
-            runCatching { File(target.pdfPath).delete() }
-        }
+        val target = current.find { it.id == docId }
         val updated = current.filterNot { it.id == docId }
         persist(updated)
+        return target to updated
+    }
+
+    fun commitDeleteFile(doc: ScanDocument) {
+        runCatching { File(doc.pdfPath).delete() }
+    }
+
+    fun deleteDocument(docId: String): List<ScanDocument> {
+        val (target, updated) = removeDocumentFromIndex(docId)
+        target?.let { commitDeleteFile(it) }
         return updated
     }
 
@@ -78,6 +117,32 @@ class DocumentRepository(private val context: Context) {
                 }
             )
         }
-        indexFile.writeText(array.toString(2), Charsets.UTF_8)
+        val bytes = array.toString(2).toByteArray(Charsets.UTF_8)
+
+        // Keep a verified backup of the previous valid index before overwriting
+        if (indexFile.exists() && indexFile.length() > 0L) {
+            runCatching {
+                val backupAtomic = AtomicFile(indexBackupFile)
+                var backupStream: FileOutputStream? = null
+                try {
+                    backupStream = backupAtomic.startWrite()
+                    backupStream.write(indexFile.readBytes())
+                    backupAtomic.finishWrite(backupStream)
+                } catch (_: Exception) {
+                    backupAtomic.failWrite(backupStream)
+                }
+            }
+        }
+
+        // Write atomically to prevent partial/truncated JSON wiping all documents
+        var stream: FileOutputStream? = null
+        try {
+            stream = atomicIndex.startWrite()
+            stream.write(bytes)
+            atomicIndex.finishWrite(stream)
+        } catch (e: Exception) {
+            atomicIndex.failWrite(stream)
+            throw e
+        }
     }
 }

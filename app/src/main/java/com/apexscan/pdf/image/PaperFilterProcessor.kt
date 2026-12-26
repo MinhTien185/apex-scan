@@ -248,6 +248,40 @@ object PaperFilterProcessor {
         )
     }
 
+
+    /**
+     * Lightweight 3x3 unsharp mask for crisp printed text & receipts
+     * (inspired by camscan postprocessing.sharpen).
+     */
+    fun sharpenForText(src: Bitmap, amount: Float = 0.65f): Bitmap {
+        val w = src.width
+        val h = src.height
+        val input = IntArray(w * h)
+        val out = IntArray(w * h)
+        src.getPixels(input, 0, w, 0, 0, w, h)
+        System.arraycopy(input, 0, out, 0, input.size)
+        val k = amount.coerceIn(0f, 1.5f)
+        for (y in 1 until h - 1) {
+            val row = y * w
+            for (x in 1 until w - 1) {
+                val i = row + x
+                val c = input[i]
+                val cr = (c shr 16) and 0xFF
+                val cg = (c shr 8) and 0xFF
+                val cb = c and 0xFF
+                val n1 = input[i - 1]; val n2 = input[i + 1]; val n3 = input[i - w]; val n4 = input[i + w]
+                val br = (((n1 shr 16) and 0xFF) + ((n2 shr 16) and 0xFF) + ((n3 shr 16) and 0xFF) + ((n4 shr 16) and 0xFF)) / 4
+                val bg = (((n1 shr 8) and 0xFF) + ((n2 shr 8) and 0xFF) + ((n3 shr 8) and 0xFF) + ((n4 shr 8) and 0xFF)) / 4
+                val bb = ((n1 and 0xFF) + (n2 and 0xFF) + (n3 and 0xFF) + (n4 and 0xFF)) / 4
+                val rr = (cr + (cr - br) * k).toInt().coerceIn(0, 255)
+                val rg = (cg + (cg - bg) * k).toInt().coerceIn(0, 255)
+                val rb = (cb + (cb - bb) * k).toInt().coerceIn(0, 255)
+                out[i] = (0xFF shl 24) or (rr shl 16) or (rg shl 8) or rb
+            }
+        }
+        return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
+    }
+
     fun rotateBitmap(src: Bitmap, degrees: Int): Bitmap {
         val matrix = Matrix().apply { postRotate(degrees.toFloat()) }
         return Bitmap.createBitmap(src, 0, 0, src.width, src.height, matrix, true)

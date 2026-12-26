@@ -68,6 +68,7 @@ import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Draw
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Lock
@@ -83,7 +84,9 @@ import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material.icons.rounded.ZoomOut
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -131,6 +134,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.apexscan.pdf.R
+import com.apexscan.pdf.data.DocumentNoteStore
 import com.apexscan.pdf.data.PdfToolType
 import com.apexscan.pdf.data.PdfViewerStyle
 import com.apexscan.pdf.data.ScanDocument
@@ -187,6 +191,8 @@ fun PdfPreviewScreen(
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showGridSheet by remember { mutableStateOf(false) }
     var showMoreToolsSheet by remember { mutableStateOf(false) }
+    var showNoteDialog by remember { mutableStateOf(false) }
+    var noteText by remember(document.id) { mutableStateOf(DocumentNoteStore.getNote(context, document.id)) }
 
     // Apply FLAG_KEEP_SCREEN_ON cleanly
     DisposableEffect(keepScreenOn) {
@@ -345,10 +351,13 @@ fun PdfPreviewScreen(
         ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
             PdfRenderer(pfd).use { renderer ->
                 val count = renderer.pageCount.coerceAtMost(30)
+                val maxW = if (count > 12) 1080 else 1440
+                val maxH = if (count > 12) 1520 else 1920
+                val scaleFactor = if (count > 12) 1.45f else 1.9f
                 for (i in 0 until count) {
                     renderer.openPage(i).use { page ->
-                        val w = (page.width * 1.9f).toInt().coerceIn(720, 1440)
-                        val h = (page.height * 1.9f).toInt().coerceIn(960, 1920)
+                        val w = (page.width * scaleFactor).toInt().coerceIn(640, maxW)
+                        val h = (page.height * scaleFactor).toInt().coerceIn(840, maxH)
                         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                         Canvas(bmp).drawColor(AndroidColor.WHITE)
                         page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -790,6 +799,13 @@ fun PdfPreviewScreen(
                     }
                 }
 
+                IconButton(onClick = { showNoteDialog = true }) {
+                    Icon(
+                        Icons.Rounded.EditNote,
+                        contentDescription = stringResource(R.string.doc_note_title),
+                        tint = if (noteText.isNotBlank()) palette.accent else palette.barFg
+                    )
+                }
                 if (viewerStyle != PdfViewerStyle.CAMSCANNER) {
                     IconButton(onClick = onShare) {
                         Icon(Icons.Rounded.Share, contentDescription = null, tint = palette.barFg)
@@ -1053,6 +1069,47 @@ fun PdfPreviewScreen(
                     }
                 }
             }
+        }
+
+        // Persistent Document Note Dialog (inspired by Scanny NoteActivity)
+        if (showNoteDialog) {
+            AlertDialog(
+                onDismissRequest = { showNoteDialog = false },
+                containerColor = palette.sheetBg,
+                titleContentColor = palette.sheetFg,
+                textContentColor = palette.sheetFg,
+                title = { Text(stringResource(R.string.doc_note_title), fontWeight = FontWeight.Bold) },
+                text = {
+                    OutlinedTextField(
+                        value = noteText,
+                        onValueChange = { noteText = it },
+                        placeholder = { Text(stringResource(R.string.doc_note_hint), color = palette.sheetFg.copy(alpha = 0.5f)) },
+                        minLines = 3,
+                        maxLines = 8,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = palette.sheetFg,
+                            unfocusedTextColor = palette.sheetFg,
+                            focusedBorderColor = palette.accent,
+                            unfocusedBorderColor = palette.sheetFg.copy(alpha = 0.25f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            DocumentNoteStore.saveNote(context, document.id, noteText)
+                            showNoteDialog = false
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = Color.White)
+                    ) { Text(stringResource(R.string.action_save)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showNoteDialog = false }) {
+                        Text(stringResource(R.string.action_cancel), color = palette.sheetFg)
+                    }
+                }
+            )
         }
     }
 }

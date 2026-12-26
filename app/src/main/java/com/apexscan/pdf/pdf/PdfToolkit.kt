@@ -13,6 +13,9 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.apexscan.pdf.data.CompressPreset
 import com.apexscan.pdf.data.ScanDocument
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.multipdf.PDFMergerUtility
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -80,6 +83,9 @@ object PdfToolkit {
         return result.toList()
     }
 
+    /**
+     * Vector-preserving merge via PDFBox so selectable/searchable text stays intact.
+     */
     fun mergePdfs(
         context: Context,
         uris: List<Uri>,
@@ -87,30 +93,28 @@ object PdfToolkit {
         exportsDir: File
     ): ScanDocument {
         require(uris.size >= 2) { "At least 2 PDF files are required." }
+        PDFBoxResourceLoader.init(context.applicationContext)
         val outFile = buildOutputFile(exportsDir, outputTitle)
-        val outDoc = PdfDocument()
+        val tempFiles = mutableListOf<File>()
         var totalPages = 0
 
         try {
+            val merger = PDFMergerUtility()
+            merger.destinationFileName = outFile.absolutePath
             uris.forEach { uri ->
                 val temp = copyUriToTempPdf(context, uri) ?: return@forEach
-                try {
-                    ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                        PdfRenderer(pfd).use { renderer ->
-                            for (i in 0 until renderer.pageCount) {
-                                totalPages++
-                                renderPageIntoPdf(renderer, i, outDoc, totalPages, scale = 1.6f, jpegQuality = 88)
-                            }
-                        }
-                    }
-                } finally {
-                    temp.delete()
-                }
+                tempFiles.add(temp)
+                merger.addSource(temp)
+            }
+            require(tempFiles.isNotEmpty()) { "No readable PDF files found." }
+            merger.mergeDocuments(null)
+
+            PDDocument.load(outFile).use { merged ->
+                totalPages = merged.numberOfPages
             }
             require(totalPages > 0) { "No readable pages found." }
-            FileOutputStream(outFile).use { outDoc.writeTo(it) }
         } finally {
-            outDoc.close()
+            tempFiles.forEach { runCatching { it.delete() } }
         }
 
         return ScanDocument(
@@ -122,6 +126,9 @@ object PdfToolkit {
         )
     }
 
+    /**
+     * Vector-preserving split/extract via PDFBox so selectable/searchable text stays intact.
+     */
     fun splitPdf(
         context: Context,
         uri: Uri,
@@ -129,25 +136,24 @@ object PdfToolkit {
         outputTitle: String,
         exportsDir: File
     ): ScanDocument {
+        PDFBoxResourceLoader.init(context.applicationContext)
         val temp = copyUriToTempPdf(context, uri) ?: error("Unable to read PDF.")
         val outFile = buildOutputFile(exportsDir, outputTitle)
-        val outDoc = PdfDocument()
         var written = 0
 
         try {
-            ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                PdfRenderer(pfd).use { renderer ->
-                    val indices = parsePageRange(pageRangeExpr, renderer.pageCount)
-                    require(indices.isNotEmpty()) { "Invalid page range." }
+            PDDocument.load(temp).use { src ->
+                val indices = parsePageRange(pageRangeExpr, src.numberOfPages)
+                require(indices.isNotEmpty()) { "Invalid page range." }
+                PDDocument().use { dst ->
                     indices.forEach { pageIdx ->
+                        dst.importPage(src.getPage(pageIdx))
                         written++
-                        renderPageIntoPdf(renderer, pageIdx, outDoc, written, scale = 1.6f, jpegQuality = 88)
                     }
+                    dst.save(outFile)
                 }
             }
-            FileOutputStream(outFile).use { outDoc.writeTo(it) }
         } finally {
-            outDoc.close()
             temp.delete()
         }
 
@@ -193,6 +199,16 @@ object PdfToolkit {
         } finally {
             outDoc.close()
             temp.delete()
+        }
+
+        // Guard against bloating text-only/vector PDFs when rasterizing increases file size
+        if (originalSize > 0L && outFile.length() >= originalSize) {
+            runCatching {
+                copyUriToTempPdf(context, uri)?.let { origTemp ->
+                    origTemp.copyTo(outFile, overwrite = true)
+                    origTemp.delete()
+                }
+            }
         }
 
         val doc = ScanDocument(

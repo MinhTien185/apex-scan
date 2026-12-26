@@ -152,7 +152,7 @@
     <string name="nav_tools">Công cụ</string>
     <string name="quick_access_title">Truy cập nhanh</string>
     <string name="see_all_tools">Xem tất cả</string>
-    <string name="tools_hub_subtitle">19 công cụ offline chia gọn theo nhóm</string>
+    <string name="tools_hub_subtitle">20 công cụ offline chia gọn theo nhóm</string>
     <!-- v2.0.0 Major Update -->
     <string name="camera_error_title">Không thể khởi động Camera</string>
     <string name="nav_about">Cài đặt</string>
@@ -261,4 +261,25 @@
     <string name="viewer_section_security">Bảo mật &amp; Xuất file</string>
     <string name="viewer_theme_light">Sáng</string>
     <string name="viewer_theme_dark">Tối</string>
+    <string name="tool_qr_generate">Tạo mã QR</string>
+    <string name="tool_split_book">Tách sách đôi</string>
+    <string name="qr_type_text">Văn bản / Link</string>
+    <string name="qr_type_phone">SĐT</string>
+    <string name="qr_wifi_ssid">Tên Wi-Fi (SSID)</string>
+    <string name="qr_vcard_name">Họ và tên</string>
+    <string name="qr_input_hint">Nhập văn bản hoặc đường dẫn...</string>
+    <string name="qr_preview_empty">Nhập nội dung để xem trước mã QR</string>
+    <string name="doc_note_title">Ghi chú tài liệu</string>
+    <string name="doc_note_hint">Viết ghi chú riêng cho file PDF này...</string>
+    <string name="doc_note_saved">Đã lưu ghi chú</string>
+    <string name="action_save">Lưu</string>
+    <string name="action_cancel">Hủy</string>
+    <string name="delete_confirm_title">Xóa tài liệu?</string>
+    <string name="delete_confirm_message">Bạn có muốn xóa \"%1$s\" khỏi thư viện không?</string>
+    <string name="action_delete">Xóa</string>
+    <string name="action_undo">Hoàn tác</string>
+    <string name="doc_deleted_snackbar">Đã xóa \"%1$s\"</string>
+    <string name="remove_stamp_warning_title">Lưu ý trước khi xóa dấu</string>
+    <string name="remove_stamp_warning_body">Bộ lọc này lọc bỏ màu đỏ/xanh đậm nên có thể xóa luôn cả chữ, logo hoặc nét bút có màu khác. Bạn vẫn muốn tiếp tục?</string>
+    <string name="action_continue">Tiếp tục</string>
 </resources>

@@ -23,6 +23,8 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,11 +36,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -59,6 +65,9 @@ import com.apexscan.pdf.data.QuadPoints
 import com.apexscan.pdf.data.ScanDocument
 import com.apexscan.pdf.data.ScannedPage
 import com.apexscan.pdf.pdf.AdvancedToolsEngine
+import com.apexscan.pdf.pdf.SmartOcrExtractor
+import com.apexscan.pdf.pdf.BookSpreadSplitter
+import com.apexscan.pdf.ui.screens.QrGeneratorDialog
 import com.apexscan.pdf.pdf.PdfExporter
 import com.apexscan.pdf.pdf.PdfExtendedToolkit
 import com.apexscan.pdf.pdf.PdfToolkit
@@ -79,6 +88,9 @@ import kotlin.math.roundToInt
 @Composable
 fun ApexScanApp(
     settings: AppSettings,
+    homeEntranceActive: Boolean = false,
+    homeEntranceStarted: Boolean = true,
+    onHeroLogoBoundsChanged: ((Rect) -> Unit)? = null,
     onUpdateSettings: (AppSettings) -> Unit
 ) {
     val context = LocalContext.current
@@ -88,11 +100,15 @@ fun ApexScanApp(
     val repository = remember { DocumentRepository(context) }
 
     var currentScreen by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
+    var activeTab by rememberSaveable { mutableIntStateOf(0) }
+    var showRemoveStampWarning by remember { mutableStateOf(false) }
     var documents by remember { mutableStateOf(repository.loadDocuments()) }
-    val sessionPages = remember { mutableStateListOf<ScannedPage>() }
+    val apexViewModel: ApexScanViewModel = viewModel()
+    val sessionPages = apexViewModel.sessionPages
     var isBusy by remember { mutableStateOf(false) }
 
     var pendingTool by remember { mutableStateOf<PdfToolType?>(null) }
+    var showQrGenerateDialog by remember { mutableStateOf(false) }
     var activeToolUri by remember { mutableStateOf<Uri?>(null) }
     var activeLogoUri by remember { mutableStateOf<Uri?>(null) }
     var pendingSignatureBmp by remember { mutableStateOf<Bitmap?>(null) }
@@ -217,7 +233,13 @@ fun ApexScanApp(
                 }.onSuccess { txt ->
                     isBusy = false
                     textResultDialogTitle = context.getString(R.string.tool_ocr)
-                    textResultDialogBody = txt.ifBlank { context.getString(R.string.ocr_empty) }
+                    textResultDialogBody = if (txt.isBlank()) {
+                        context.getString(R.string.ocr_empty)
+                    } else {
+                        val entities = SmartOcrExtractor.extract(txt)
+                        val isVi = java.util.Locale.getDefault().language.startsWith("vi")
+                        txt + entities.formatSummary(isVi)
+                    }
                 }.onFailure { err ->
                     isBusy = false
                     showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
@@ -309,6 +331,28 @@ fun ApexScanApp(
                     }
                 }
             }
+            PdfToolType.SPLIT_BOOK -> {
+                isBusy = true
+                scope.launch {
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            val outFile = BookSpreadSplitter.splitDoublePagePdf(context, uri)
+                            val count = android.os.ParcelFileDescriptor.open(outFile, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { pfd -> android.graphics.pdf.PdfRenderer(pfd).use { it.pageCount } }
+                            val doc = ScanDocument(
+                                title = outFile.nameWithoutExtension,
+                                pdfPath = outFile.absolutePath,
+                                pageCount = count,
+                                fileSizeBytes = outFile.length()
+                            )
+                            doc
+                        }
+                    }.onSuccess { doc ->
+                        documents = repository.saveDocument(doc)
+                        isBusy = false
+                        showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
+                    }.onFailure { e -> isBusy = false; showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
+                }
+            }
             PdfToolType.PRINT_PDF -> PdfExtendedToolkit.printPdf(context, uri)
             PdfToolType.EXPORT_WORD -> {
                 isBusy = true
@@ -377,6 +421,7 @@ fun ApexScanApp(
             PdfToolType.ID_CARD -> idCardPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             PdfToolType.RESTORE_PHOTO -> restorePhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             PdfToolType.SIGN_PDF -> currentScreen = AppScreen.SignaturePad
+            PdfToolType.QR_GENERATE -> showQrGenerateDialog = true
             PdfToolType.OCR_EXTRACT, PdfToolType.SCAN_QR -> ocrOrQrImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             else -> singlePdfPicker.launch(arrayOf("application/pdf"))
         }
@@ -384,6 +429,35 @@ fun ApexScanApp(
 
     fun openGalleryPicker() {
         galleryPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
+        if (showQrGenerateDialog) {
+            QrGeneratorDialog(
+                onDismiss = { showQrGenerateDialog = false },
+                onShareQrFile = { file ->
+                    showQrGenerateDialog = false
+                    shareExportedFile(file, "image/png", context.getString(R.string.tool_qr_generate))
+                }
+            )
+        }
+    if (showRemoveStampWarning) {
+        AlertDialog(
+            onDismissRequest = { showRemoveStampWarning = false },
+            title = { Text(stringResource(R.string.remove_stamp_warning_title)) },
+            text = { Text(stringResource(R.string.remove_stamp_warning_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRemoveStampWarning = false
+                    pendingTool = PdfToolType.REMOVE_STAMP
+                    pdfPicker.launch(arrayOf("application/pdf"))
+                }) { Text(stringResource(R.string.action_continue)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRemoveStampWarning = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
     }
 
     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
@@ -399,6 +473,9 @@ fun ApexScanApp(
                     documents = documents,
                     settings = settings,
                     isBusy = isBusy,
+                    entranceActive = homeEntranceActive,
+                    entranceStarted = homeEntranceStarted,
+                    onHeroLogoBoundsChanged = onHeroLogoBoundsChanged,
                     onUpdateSettings = { updated ->
                     val logoChanged = updated.logoStyle != settings.logoStyle
                     onUpdateSettings(updated)
@@ -412,7 +489,26 @@ fun ApexScanApp(
                     onTriggerPdfTool = { triggerPdfTool(it) },
                     onOpenDocument = { currentScreen = AppScreen.PdfPreview(it) },
                     onShareDocument = { sharePdf(it) },
-                    onDeleteDocument = { doc -> documents = repository.deleteDocument(doc.id) },
+                    activeTab = activeTab,
+                    onSelectTab = { activeTab = it },
+                    onDeleteDocument = { doc ->
+                        val (removed, remaining) = repository.removeDocumentFromIndex(doc.id)
+                        documents = remaining
+                        if (removed != null) {
+                            scope.launch {
+                                val res = snackbarHostState.showSnackbar(
+                                    message = context.getString(R.string.doc_deleted_snackbar, removed.title),
+                                    actionLabel = context.getString(R.string.action_undo),
+                                    duration = SnackbarDuration.Long
+                                )
+                                if (res == SnackbarResult.ActionPerformed) {
+                                    documents = repository.saveDocument(removed)
+                                } else {
+                                    repository.commitDeleteFile(removed)
+                                }
+                            }
+                        }
+                    },
                     onToggleLanguage = { LocaleManager.toggleLanguage() }
                 )
 

@@ -25,6 +25,11 @@ import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import android.provider.MediaStore
 import com.apexscan.pdf.data.ScanDocument
+import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.apexscan.pdf.image.ImageDecodeHelper
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -69,7 +74,7 @@ object PdfExtendedToolkit {
                             val bmp = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
                             Canvas(bmp).drawColor(Color.WHITE)
                             page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
-                            saveBitmapToGallery(context, bmp, "ApexScan_${stamp}_p${i + 1}.jpg")
+                            if (!saveBitmapToGallery(context, bmp, "ApexScan_${stamp}_p${i + 1}.jpg")) error("Could not save page ${i + 1} to gallery (check storage permission).")
                             bmp.recycle()
                             savedCount++
                         }
@@ -125,8 +130,9 @@ object PdfExtendedToolkit {
         }
 
         val name = "ApexScan_Long_${System.currentTimeMillis()}.jpg"
-        saveBitmapToGallery(context, longBmp, name)
+        val saved = saveBitmapToGallery(context, longBmp, name)
         longBmp.recycle()
+        if (!saved) error("Could not save long image to gallery (check storage permission).")
         return name
     }
 
@@ -312,9 +318,7 @@ object PdfExtendedToolkit {
      * Restores faded / dim / low-contrast photos (contrast stretch + shadow lift + sharpen).
      */
     fun restorePhotoToGallery(context: Context, imageUri: Uri): String {
-        val raw = context.contentResolver.openInputStream(imageUri)?.use {
-            BitmapFactory.decodeStream(it)
-        } ?: error("Cannot decode image.")
+        val raw = ImageDecodeHelper.decodeOrientedBitmap(context, imageUri, maxDimensionPx = 1800)
 
         val w = raw.width
         val h = raw.height
@@ -363,8 +367,9 @@ object PdfExtendedToolkit {
 
         mutable.setPixels(pixels, 0, w, 0, 0, w, h)
         val name = "ApexScan_Restored_${System.currentTimeMillis()}.jpg"
-        saveBitmapToGallery(context, mutable, name)
+        val saved = saveBitmapToGallery(context, mutable, name)
         mutable.recycle()
+        if (!saved) error("Could not save image to gallery (check storage permission).")
         return name
     }
 
@@ -377,10 +382,9 @@ object PdfExtendedToolkit {
         backUri: Uri?,
         exportsDir: File
     ): ScanDocument {
-        val frontBmp = context.contentResolver.openInputStream(frontUri)?.use { BitmapFactory.decodeStream(it) }
-            ?: error("Cannot read front ID image.")
+        val frontBmp = ImageDecodeHelper.decodeOrientedBitmap(context, frontUri, maxDimensionPx = 1800)
         val backBmp = backUri?.let { u ->
-            context.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it) }
+            ImageDecodeHelper.decodeOrientedBitmap(context, u, maxDimensionPx = 1800)
         }
 
         val outFile = buildOutFile(exportsDir, "IDCard")
@@ -445,6 +449,10 @@ object PdfExtendedToolkit {
     /**
      * Stamps a hand-drawn signature PNG bitmap onto the bottom-right corner of the last page.
      */
+    /**
+     * Stamps a hand-drawn signature PNG bitmap as a PDFBox overlay layer
+     * so original PDF text stays selectable and searchable.
+     */
     fun stampSignatureOnPdf(
         context: Context,
         pdfUri: Uri,
@@ -453,49 +461,40 @@ object PdfExtendedToolkit {
         placement: com.apexscan.pdf.data.SignaturePlacement = com.apexscan.pdf.data.SignaturePlacement.BOTTOM_RIGHT,
         widthFraction: Float = 0.28f
     ): ScanDocument {
+        PDFBoxResourceLoader.init(context.applicationContext)
         val temp = copyUriToTemp(context, pdfUri, ".pdf") ?: error("Cannot read PDF.")
         val outFile = buildOutFile(exportsDir, "Signed")
-        val outDoc = PdfDocument()
         var totalPages = 0
 
         try {
-            ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                PdfRenderer(pfd).use { renderer ->
-                    totalPages = renderer.pageCount
-                    for (i in 0 until totalPages) {
-                        renderer.openPage(i).use { page ->
-                            val pdfW = page.width
-                            val pdfH = page.height
-                            val bmp = Bitmap.createBitmap((pdfW * 1.5f).toInt(), (pdfH * 1.5f).toInt(), Bitmap.Config.ARGB_8888)
-                            Canvas(bmp).drawColor(Color.WHITE)
-                            page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+            PDDocument.load(temp).use { doc ->
+                totalPages = doc.numberOfPages
+                require(totalPages > 0) { "PDF has no readable pages." }
+                val targetPage = doc.getPage(totalPages - 1)
+                val mediaBox = targetPage.mediaBox
+                val pdfW = mediaBox.width
+                val pdfH = mediaBox.height
 
-                            val pi = PdfDocument.PageInfo.Builder(pdfW, pdfH, i + 1).create()
-                            val newPage = outDoc.startPage(pi)
-                            newPage.canvas.drawBitmap(bmp, null, Rect(0, 0, pdfW, pdfH), null)
-                            bmp.recycle()
+                val sigW = pdfW * widthFraction.coerceIn(0.14f, 0.50f)
+                val sigH = sigW * (signatureBitmap.height.toFloat() / signatureBitmap.width.toFloat().coerceAtLeast(1f))
+                val x = (pdfW * placement.xFrac).coerceIn(16f, (pdfW - sigW - 16f).coerceAtLeast(16f))
+                // PDFBox origin is bottom-left, invert Y from top-down fraction
+                val topY = (pdfH * placement.yFrac).coerceIn(16f, (pdfH - sigH - 16f).coerceAtLeast(16f))
+                val y = (pdfH - topY - sigH).coerceIn(16f, (pdfH - sigH - 16f).coerceAtLeast(16f))
 
-                            if (i == totalPages - 1) {
-                                val sigW = pdfW * widthFraction.coerceIn(0.14f, 0.50f)
-                                val sigH = sigW * (signatureBitmap.height.toFloat() / signatureBitmap.width.toFloat().coerceAtLeast(1f))
-                                val left = (pdfW * placement.xFrac).coerceIn(16f, (pdfW - sigW - 16f).coerceAtLeast(16f))
-                                val top = (pdfH * placement.yFrac).coerceIn(16f, (pdfH - sigH - 16f).coerceAtLeast(16f))
-                                val dst = RectF(left, top, left + sigW, top + sigH)
-                                newPage.canvas.drawBitmap(
-                                    signatureBitmap,
-                                    null,
-                                    dst,
-                                    Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-                                )
-                            }
-                            outDoc.finishPage(newPage)
-                        }
-                    }
+                val pdImage = LosslessFactory.createFromImage(doc, signatureBitmap)
+                PDPageContentStream(
+                    doc,
+                    targetPage,
+                    PDPageContentStream.AppendMode.APPEND,
+                    true,
+                    true
+                ).use { cs ->
+                    cs.drawImage(pdImage, x, y, sigW, sigH)
                 }
+                doc.save(outFile)
             }
-            FileOutputStream(outFile).use { outDoc.writeTo(it) }
         } finally {
-            outDoc.close()
             temp.delete()
         }
 
@@ -553,7 +552,7 @@ object PdfExtendedToolkit {
         printManager.print(jobName, adapter, null)
     }
 
-    private fun saveBitmapToGallery(context: Context, bitmap: Bitmap, filename: String) {
+    private fun saveBitmapToGallery(context: Context, bitmap: Bitmap, filename: String): Boolean {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, filename)
@@ -563,14 +562,27 @@ object PdfExtendedToolkit {
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
         }
-        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return
-        resolver.openOutputStream(uri)?.use { out ->
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            values.clear()
-            values.put(MediaStore.Images.Media.IS_PENDING, 0)
-            resolver.update(uri, values, null, null)
+        val uri = runCatching { resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) }.getOrNull()
+            ?: return false
+        return try {
+            val stream = resolver.openOutputStream(uri) ?: run {
+                runCatching { resolver.delete(uri, null, null) }
+                return false
+            }
+            val compressed = stream.use { out -> bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out) }
+            if (!compressed) {
+                runCatching { resolver.delete(uri, null, null) }
+                return false
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                values.clear()
+                values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            }
+            true
+        } catch (_: Exception) {
+            runCatching { resolver.delete(uri, null, null) }
+            false
         }
     }
 

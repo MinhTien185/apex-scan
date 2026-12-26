@@ -36,8 +36,8 @@ android {
         applicationId = "com.apexscan.pdf"
         minSdk = 24
         targetSdk = 35
-        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull()) ?: 30
-        versionName = System.getenv("APP_VERSION_NAME") ?: "3.5.8"
+        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull()) ?: 40
+        versionName = System.getenv("APP_VERSION_NAME") ?: "3.15.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         androidResources {
@@ -130,6 +130,9 @@ dependencies {
 
     // Real AES-128 PDF Password Encryption
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+
+    // Pure-Java QR Code Generator (Text/URL/Wi-Fi/vCard)
+    implementation("com.google.zxing:core:3.5.3")
 
     // Testing
     testImplementation("junit:junit:4.13.2")

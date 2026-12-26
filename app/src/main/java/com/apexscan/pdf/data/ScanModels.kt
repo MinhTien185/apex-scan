@@ -29,7 +29,9 @@ enum class PdfToolType {
     SCAN_QR,
     LOCK_PDF,
     EXPORT_WORD,
-    EXPORT_EXCEL
+    EXPORT_EXCEL,
+    QR_GENERATE,
+    SPLIT_BOOK
 }
 
 enum class CompressPreset(val jpegQuality: Int, val scaleFactor: Float) {

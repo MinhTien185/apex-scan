@@ -1,24 +1,22 @@
 package com.apexscan.pdf.ui.screens
 
+import android.content.Context
+import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,218 +25,352 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.apexscan.pdf.R
 import com.apexscan.pdf.data.AccentPalette
 import com.apexscan.pdf.data.LogoStyle
+import com.apexscan.pdf.ui.theme.LocalIsDarkTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/**
+ * Tap trung toan bo hang so thoi gian & thong so chuyen dong cho animation khoi dong
+ * (PHAN 2 - mot canh lien tuc, toi da 1,4 giay).
+ */
+object SplashMotionTokens {
+    /** 0-150 ms: Noi tiep Android 12+ system splash, cung logo/vi tri/kich thuoc/mau nen */
+    const val HOLD_SYSTEM_SPLASH_MS = 150L
+
+    /** 150-650 ms: 4 goc khung quet mo ra nhe & tia sang quet tu tren xuong qua logo */
+    const val SCAN_START_MS = 150L
+    const val SCAN_DURATION_MS = 500
+
+    /** 550-900 ms: Chu "ApexScan PDF" mo -> ro, truot len 12 dp */
+    const val TITLE_START_MS = 550L
+    const val TITLE_DURATION_MS = 350
+    const val TITLE_SLIDE_DP = 12
+
+    /** 900-1400 ms: Logo bay/thu nho ve the tieu de Home; nen splash & ten tan di */
+    const val EXIT_START_MS = 900L
+    const val EXIT_DURATION_MS = 500
+
+    /** Home hien lan luot cach nhau 40 ms khi splash bat dau thoat */
+    const val HOME_STAGGER_MS = 40
+    const val HOME_ITEM_ENTER_MS = 260
+    const val HOME_ITEM_SLIDE_DP = 10
+    const val BOTTOM_NAV_SLIDE_DP = 56
+
+    /** Che do giam/tat animation he thong: chi mo chuyen canh */
+    const val REDUCED_FADE_MS = 180
+
+    /** Kich thuoc & bo goc shared element (khop logo Android 12+ -> Hero card 50.dp) */
+    val INITIAL_LOGO_SIZE = 108.dp
+    val INITIAL_CORNER_RADIUS = 26.dp
+    val FINAL_CORNER_RADIUS = 14.dp
+    val BRACKET_EXPAND_DP = 12.dp
+    val BRACKET_LENGTH_DP = 20.dp
+    val BRACKET_STROKE_DP = 3.dp
+    val TITLE_GAP_DP = 20.dp
+
+    val EASING = FastOutSlowInEasing
+}
+
+private fun areAnimationsEnabled(context: Context): Boolean {
+    return runCatching {
+        Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        ) > 0f
+    }.getOrDefault(true)
+}
 
 @Composable
 fun SplashScreenOverlay(
     logoStyle: LogoStyle,
     accentPalette: AccentPalette,
+    targetLogoBounds: Rect?,
+    onExitStarted: () -> Unit,
     onFinished: () -> Unit
 ) {
-    // Theme colors dynamically follow the selected app icon!
-    val (bgTop, bgBot, themeAccent, themeSecondary, particleColor) = when (logoStyle) {
-        LogoStyle.LUNAR_NEW_YEAR -> listOf(Color(0xFF7F1D1D), Color(0xFF450A0A), Color(0xFFFBBF24), Color(0xFFFDE68A), Color(0xFFFDE047))
-        LogoStyle.NEW_YEAR -> listOf(Color(0xFF0B132B), Color(0xFF1C2541), Color(0xFFFDE047), Color(0xFFF97316), Color(0xFFFEF08A))
-        LogoStyle.NOEL -> listOf(Color(0xFF064E3B), Color(0xFF052E16), Color(0xFFEF4444), Color(0xFFFFFFFF), Color(0xFFFFFFFF))
-        LogoStyle.HALLOWEEN -> listOf(Color(0xFF2E1065), Color(0xFF0F0520), Color(0xFFF97316), Color(0xFFFBBF24), Color(0xFFFDBA74))
-        LogoStyle.LIQUID_LIGHT -> listOf(Color(0xFFEFF6FF), Color(0xFFDBEAFE), Color(0xFF0EA5E9), Color(0xFF10B981), Color(0xFF38BDF8))
-        LogoStyle.LIQUID_DARK -> listOf(Color(0xFF090F1E), Color(0xFF1E1B4B), Color(0xFF22D3EE), Color(0xFFA78BFA), Color(0xFFC084FC))
-        LogoStyle.DEFAULT_LIGHT -> listOf(Color(0xFFF1F5F9), Color(0xFFE2E8F0), accentPalette.primaryColor, accentPalette.secondaryColor, accentPalette.primaryColor)
-        LogoStyle.DEFAULT_DARK -> listOf(Color(0xFF060C18), Color(0xFF0A1426), Color(0xFF10F0A4), Color(0xFF22D3EE), Color(0xFF10F0A4))
-    }
-    val isLightBg = logoStyle == LogoStyle.LIQUID_LIGHT || logoStyle == LogoStyle.DEFAULT_LIGHT
-    val textColor = if (isLightBg) Color(0xFF0F172A) else Color.White
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val isDark = LocalIsDarkTheme.current
+    val animationsEnabled = remember(context) { areAnimationsEnabled(context) }
 
-    val phoneAlpha = remember { Animatable(0f) }
-    val phoneScale = remember { Animatable(0.80f) }
-    val scanY = remember { Animatable(0f) }
-    val particleDrift = remember { Animatable(0f) }
-    val flashAlpha = remember { Animatable(0f) }
-    val logoAlpha = remember { Animatable(0f) }
-    val logoScale = remember { Animatable(0.72f) }
-    val titleAlpha = remember { Animatable(0f) }
-    val titleY = remember { Animatable(14f) }
-    val exitZoom = remember { Animatable(1f) }
-    val exitAlpha = remember { Animatable(1f) }
+    // Same background color resource used by Android 12+ system splash -> zero flash at frame 0
+    // Sync splash bg and title color strictly with app's active theme so text never disappears
+    val systemSplashBg = colorResource(id = R.color.splash_bg)
+    val splashBg = if (isDark) Color(0xFF0A111F) else if (systemSplashBg == Color(0xFF0A111F)) Color(0xFFEFF6FF) else systemSplashBg
+    val titleColor = if (isDark) Color.White else Color(0xFF0F172A)
+    val accent = accentPalette.primaryColor
+
+    var rootSize by remember { mutableStateOf(IntSize.Zero) }
+
+    // Timeline animatables driven purely inside graphicsLayer / Canvas draw phase
+    val scanProgress = remember { Animatable(0f) }       // 0..1 during 150-650 ms
+    val bracketExpand = remember { Animatable(0f) }      // 0..1 during 150-650 ms
+    val titleProgress = remember { Animatable(0f) }      // 0..1 during 550-900 ms
+    val exitProgress = remember { Animatable(0f) }       // 0..1 during 900-1400 ms
+    val reducedFade = remember { Animatable(1f) }        // used only when animations disabled
 
     LaunchedEffect(Unit) {
-        launch { particleDrift.animateTo(1f, tween(2400)) }
-        launch { phoneAlpha.animateTo(1f, tween(260)) }
-        launch { phoneScale.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)) }
-        delay(180)
-        scanY.animateTo(1f, tween(560, easing = FastOutSlowInEasing))
+        if (!animationsEnabled) {
+            onExitStarted()
+            reducedFade.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(
+                    durationMillis = SplashMotionTokens.REDUCED_FADE_MS,
+                    easing = LinearEasing
+                )
+            )
+            onFinished()
+            return@LaunchedEffect
+        }
 
-        // Camera flash burst
-        flashAlpha.animateTo(0.36f, tween(90))
-        launch { phoneAlpha.animateTo(0f, tween(220)) }
-        launch { phoneScale.animateTo(1.18f, tween(260, easing = FastOutSlowInEasing)) }
-        flashAlpha.animateTo(0f, tween(340, easing = FastOutSlowInEasing))
+        // Phase 1: 0-150 ms seamless continuation of Android 12+ system splash
+        delay(SplashMotionTokens.HOLD_SYSTEM_SPLASH_MS)
 
-        // Classic logo reveal
-        launch { logoAlpha.animateTo(1f, tween(280)) }
-        launch { logoScale.animateTo(1f, spring(dampingRatio = 0.70f, stiffness = Spring.StiffnessMediumLow)) }
-        delay(120)
-        launch { titleAlpha.animateTo(1f, tween(300)) }
-        launch { titleY.animateTo(0f, tween(300, easing = FastOutSlowInEasing)) }
-        delay(440)
+        // Phase 2: 150-650 ms corner scan brackets expand & beam sweeps top -> bottom
+        launch {
+            bracketExpand.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = SplashMotionTokens.SCAN_DURATION_MS,
+                    easing = SplashMotionTokens.EASING
+                )
+            )
+        }
+        launch {
+            scanProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = SplashMotionTokens.SCAN_DURATION_MS,
+                    easing = SplashMotionTokens.EASING
+                )
+            )
+        }
 
-        // Zoom straight into app
-        launch { exitZoom.animateTo(1.24f, tween(280, easing = FastOutSlowInEasing)) }
-        exitAlpha.animateTo(0f, tween(260, easing = FastOutSlowInEasing))
+        // Phase 3: 550-900 ms title fades in & slides up 12 dp
+        delay(SplashMotionTokens.TITLE_START_MS - SplashMotionTokens.HOLD_SYSTEM_SPLASH_MS)
+        launch {
+            titleProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = SplashMotionTokens.TITLE_DURATION_MS,
+                    easing = SplashMotionTokens.EASING
+                )
+            )
+        }
+
+        // Phase 4: 900-1400 ms shared-element flight to Home Hero card + fade bg/title
+        delay(SplashMotionTokens.EXIT_START_MS - SplashMotionTokens.TITLE_START_MS)
+        onExitStarted()
+        exitProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(
+                durationMillis = SplashMotionTokens.EXIT_DURATION_MS,
+                easing = SplashMotionTokens.EASING
+            )
+        )
         onFinished()
     }
+
+    val logoSizePx = with(density) { SplashMotionTokens.INITIAL_LOGO_SIZE.toPx() }
+    val titleSlidePx = with(density) { SplashMotionTokens.TITLE_SLIDE_DP.dp.toPx() }
+    val bracketExpandPx = with(density) { SplashMotionTokens.BRACKET_EXPAND_DP.toPx() }
+    val bracketLenPx = with(density) { SplashMotionTokens.BRACKET_LENGTH_DP.toPx() }
+    val bracketStrokePx = with(density) { SplashMotionTokens.BRACKET_STROKE_DP.toPx() }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .alpha(exitAlpha.value)
-            .scale(exitZoom.value)
-            .background(Brush.verticalGradient(listOf(bgTop, bgBot))),
+            .pointerInput(Unit) { detectTapGestures { /* Consume touches so hidden UI underneath cannot be tapped */ } }
+            .onSizeChanged { rootSize = it }
+            .graphicsLayer {
+                alpha = if (!animationsEnabled) reducedFade.value else 1f
+            },
         contentAlignment = Alignment.Center
     ) {
-        // Ambient glow + seasonal falling particles
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val c = Offset(size.width * 0.5f, size.height * 0.46f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(themeAccent.copy(alpha = if (isLightBg) 0.16f else 0.22f), Color.Transparent),
-                    center = c,
-                    radius = size.width * 0.60f
-                ),
-                radius = size.width * 0.60f,
-                center = c
-            )
-            // Seasonal floating dots (petals / snowflakes / sparks / embers)
-            val seeds = listOf(0.12f, 0.28f, 0.44f, 0.62f, 0.78f, 0.90f, 0.19f, 0.53f, 0.71f, 0.85f)
-            seeds.forEachIndexed { idx, sx ->
-                val py = ((idx * 0.13f + particleDrift.value * (0.28f + (idx % 3) * 0.10f)) % 1f) * size.height
-                val px = sx * size.width
-                val r = (4f + (idx % 4) * 2f).dp.toPx()
-                drawCircle(color = particleColor.copy(alpha = 0.42f), radius = r, center = Offset(px, py))
-            }
-        }
+        // Splash background layer (fades out independently during phase 4)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    alpha = if (animationsEnabled) (1f - exitProgress.value).coerceIn(0f, 1f) else 1f
+                }
+                .background(splashBg)
+        )
 
-        // Stage 1: Phone scanning a document displaying "ApexScan PDF"
-        if (phoneAlpha.value > 0.01f) {
+        // Logo + scan brackets + sweeping beam (shared-element flies to Home Hero card logo)
+        val cornerDp = lerp(
+            SplashMotionTokens.INITIAL_CORNER_RADIUS,
+            SplashMotionTokens.FINAL_CORNER_RADIUS,
+            exitProgress.value
+        )
+
+        Box(
+            modifier = Modifier
+                .size(SplashMotionTokens.INITIAL_LOGO_SIZE)
+                .graphicsLayer {
+                    if (!animationsEnabled) return@graphicsLayer
+                    val p = exitProgress.value
+                    val rootW = rootSize.width.toFloat()
+                    val rootH = rootSize.height.toFloat()
+                    if (targetLogoBounds != null && rootW > 0f && rootH > 0f) {
+                        val centerX = rootW * 0.5f
+                        val centerY = rootH * 0.5f
+                        val dx = targetLogoBounds.center.x - centerX
+                        val dy = targetLogoBounds.center.y - centerY
+                        val targetScale = (targetLogoBounds.width / logoSizePx).coerceIn(0.2f, 1f)
+                        translationX = dx * p
+                        translationY = dy * p
+                        val s = 1f + (targetScale - 1f) * p
+                        scaleX = s
+                        scaleY = s
+                    } else {
+                        val s = 1f - 0.14f * p
+                        scaleX = s
+                        scaleY = s
+                    }
+                    // Fade out at the very end so the flying logo merges cleanly into Home's logo
+                    alpha = if (p < 0.80f) 1f else ((1f - p) / 0.20f).coerceIn(0f, 1f)
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            // 4 corner scan brackets (expand outward gently, fade out as exit starts)
+            if (animationsEnabled) {
+                Canvas(
+                    modifier = Modifier
+                        .size(SplashMotionTokens.INITIAL_LOGO_SIZE + SplashMotionTokens.BRACKET_EXPAND_DP * 2)
+                        .graphicsLayer {
+                            alpha = (bracketExpand.value * (1f - exitProgress.value * 2.2f)).coerceIn(0f, 1f)
+                        }
+                ) {
+                    val pad = bracketExpandPx * (1f - bracketExpand.value * 0.5f)
+                    val left = pad
+                    val top = pad
+                    val right = size.width - pad
+                    val bottom = size.height - pad
+                    val len = bracketLenPx
+                    val color = accent
+
+                    // Top-left
+                    drawLine(color, Offset(left, top + len), Offset(left, top), bracketStrokePx, StrokeCap.Round)
+                    drawLine(color, Offset(left, top), Offset(left + len, top), bracketStrokePx, StrokeCap.Round)
+                    // Top-right
+                    drawLine(color, Offset(right - len, top), Offset(right, top), bracketStrokePx, StrokeCap.Round)
+                    drawLine(color, Offset(right, top), Offset(right, top + len), bracketStrokePx, StrokeCap.Round)
+                    // Bottom-left
+                    drawLine(color, Offset(left, bottom - len), Offset(left, bottom), bracketStrokePx, StrokeCap.Round)
+                    drawLine(color, Offset(left, bottom), Offset(left + len, bottom), bracketStrokePx, StrokeCap.Round)
+                    // Bottom-right
+                    drawLine(color, Offset(right - len, bottom), Offset(right, bottom), bracketStrokePx, StrokeCap.Round)
+                    drawLine(color, Offset(right, bottom), Offset(right, bottom - len), bracketStrokePx, StrokeCap.Round)
+                }
+            }
+
+            // Selected logo drawable clipped cleanly + sweeping scan highlight across logo lines
             Box(
                 modifier = Modifier
-                    .size(width = 148.dp, height = 252.dp)
-                    .scale(phoneScale.value)
-                    .alpha(phoneAlpha.value)
-                    .clip(RoundedCornerShape(30.dp))
-                    .background(if (isLightBg) Color(0xFFFFFFFF) else Color(0xFF0F172A))
-                    .border(2.5.dp, themeAccent.copy(alpha = 0.65f), RoundedCornerShape(30.dp))
-                    .padding(12.dp),
-                contentAlignment = Alignment.Center
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(cornerDp))
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = 18.dp, bottom = 10.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White)
-                        .border(1.5.dp, themeAccent, RoundedCornerShape(14.dp))
-                        .padding(10.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // APP NAME printed right on the scanned document!
-                        Text(
-                            text = "ApexScan PDF",
-                            color = Color(0xFF0F172A),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Box(modifier = Modifier.size(width = 48.dp, height = 4.dp).clip(CircleShape).background(themeAccent))
-                        repeat(6) { idx ->
-                            Box(
-                                modifier = Modifier
-                                    .size(width = if (idx == 5) 56.dp else 98.dp, height = 5.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFFCBD5E1))
-                            )
-                        }
-                    }
-                    // Sweeping laser scan beam
+                Image(
+                    painter = painterResource(logoStyle.drawableRes),
+                    contentDescription = stringResource(R.string.app_name),
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                // Single light beam sweeping top -> bottom + gentle brightness trail over logo lines
+                if (animationsEnabled && scanProgress.value > 0f && scanProgress.value < 1f) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        val beamY = size.height * scanY.value
+                        val sp = scanProgress.value
+                        val beamY = size.height * sp
+                        val trailHeight = 28.dp.toPx()
+
+                        // Subtle brighten band passing over logo lines
                         drawRect(
                             brush = Brush.verticalGradient(
-                                listOf(Color.Transparent, themeAccent.copy(alpha = 0.45f), themeAccent, Color.Transparent),
-                                startY = beamY - 22.dp.toPx(),
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.White.copy(alpha = 0.28f),
+                                    accent.copy(alpha = 0.42f),
+                                    Color.Transparent
+                                ),
+                                startY = beamY - trailHeight,
                                 endY = beamY + 6.dp.toPx()
                             ),
-                            topLeft = Offset(0f, beamY - 22.dp.toPx()),
-                            size = Size(size.width, 28.dp.toPx())
+                            topLeft = Offset(0f, beamY - trailHeight),
+                            size = Size(size.width, trailHeight + 6.dp.toPx()),
+                            blendMode = BlendMode.Screen
+                        )
+
+                        // Crisp accent scan line
+                        drawLine(
+                            color = accent.copy(alpha = 0.95f),
+                            start = Offset(0f, beamY),
+                            end = Offset(size.width, beamY),
+                            strokeWidth = 2.5.dp.toPx(),
+                            cap = StrokeCap.Round
                         )
                     }
                 }
             }
         }
 
-        // Stage 3: Classic logo reveal
-        if (logoAlpha.value > 0.01f) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        // Title "ApexScan PDF" positioned cleanly below centered logo (never overlaps Home on exit)
+        if (animationsEnabled) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .graphicsLayer {
+                        val fadeIn = titleProgress.value
+                        val fadeOut = (1f - exitProgress.value * 2.5f).coerceIn(0f, 1f)
+                        alpha = fadeIn * fadeOut
+                        translationY = (1f - fadeIn) * titleSlidePx +
+                            logoSizePx * 0.5f +
+                            SplashMotionTokens.TITLE_GAP_DP.dp.toPx() +
+                            16.dp.toPx()
+                    }
+            ) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = titleColor,
+                    letterSpacing = 0.3.sp
+                )
+                Spacer(Modifier.height(6.dp))
                 Box(
                     modifier = Modifier
-                        .size(110.dp)
-                        .scale(logoScale.value)
-                        .alpha(logoAlpha.value)
-                        .clip(RoundedCornerShape(28.dp))
-                        .border(1.5.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.65f), themeAccent.copy(alpha = 0.55f))), RoundedCornerShape(28.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(logoStyle.drawableRes),
-                        contentDescription = stringResource(R.string.app_name),
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                Spacer(Modifier.height(20.dp))
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.alpha(titleAlpha.value).offset(y = titleY.value.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = textColor,
-                        letterSpacing = 0.4.sp
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(width = 44.dp, height = 3.dp)
-                            .clip(CircleShape)
-                            .background(Brush.horizontalGradient(listOf(themeAccent, themeSecondary)))
-                    )
-                }
+                        .size(width = 40.dp, height = 3.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(accent)
+                )
             }
-        }
-
-        if (flashAlpha.value > 0.01f) {
-            Box(modifier = Modifier.fillMaxSize().background(Color.White.copy(alpha = flashAlpha.value)))
         }
     }
 }

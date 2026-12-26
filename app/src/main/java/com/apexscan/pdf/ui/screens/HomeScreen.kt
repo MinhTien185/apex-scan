@@ -11,6 +11,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
@@ -19,7 +21,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.mutableStateMapOf
@@ -68,6 +72,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Article
 import androidx.compose.material.icons.rounded.AutoFixHigh
@@ -83,6 +88,7 @@ import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
@@ -157,6 +163,7 @@ import com.apexscan.pdf.ui.components.AnimatedToolIcon
 import com.apexscan.pdf.ui.components.LanguageSwitchPill
 import com.apexscan.pdf.ui.components.NavIconKind
 import com.apexscan.pdf.ui.theme.LocalAccentPrimary
+import com.apexscan.pdf.ui.theme.LocalAccentContent
 import com.apexscan.pdf.ui.theme.LocalAccentSecondary
 import com.apexscan.pdf.ui.theme.LocalIsDarkTheme
 import com.apexscan.pdf.ui.theme.ObsidianNavy
@@ -199,6 +206,8 @@ fun HomeScreen(
     isBusy: Boolean,
     entranceActive: Boolean = false,
     entranceStarted: Boolean = true,
+    activeTab: Int = 0,
+    onSelectTab: (Int) -> Unit = {},
     onHeroLogoBoundsChanged: ((Rect) -> Unit)? = null,
     onUpdateSettings: (AppSettings) -> Unit,
     onStartCamera: () -> Unit,
@@ -259,9 +268,10 @@ fun HomeScreen(
     val itemSlidePx = with(density) { SplashMotionTokens.HOME_ITEM_SLIDE_DP.dp.toPx() }
     val navSlidePx = with(density) { SplashMotionTokens.BOTTOM_NAV_SLIDE_DP.dp.toPx() }
     val accent = LocalAccentPrimary.current
+    val accentContent = LocalAccentContent.current
     val secondary = LocalAccentSecondary.current
 
-    var activeTab by remember { mutableIntStateOf(0) } // 0 = Files, 1 = Tools, 2 = About/Settings
+    var pendingDeleteDoc by remember { mutableStateOf<ScanDocument?>(null) }
     var query by remember { mutableStateOf("") }
 
     val filtered = remember(documents, query) {
@@ -472,7 +482,7 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = accent,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { activeTab = 2 }.padding(horizontal = 6.dp, vertical = 2.dp)
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onSelectTab(2) }.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                         Spacer(Modifier.height(8.dp))
@@ -578,7 +588,7 @@ fun HomeScreen(
                                 borderColor = glassBorder,
                                 onOpen = { onOpenDocument(doc) },
                                 onShare = { onShareDocument(doc) },
-                                onDelete = { onDeleteDocument(doc) }
+                                onDelete = { pendingDeleteDoc = doc }
                             )
                             }
                         }
@@ -650,9 +660,9 @@ fun HomeScreen(
         ) {
             WordStyleBottomNav(
                 activeTab = activeTab,
-                accent = accent,
+                accent = accentContent,
                 isDark = isDark,
-                onSelectTab = { activeTab = it }
+                onSelectTab = onSelectTab
             )
 
             // Preserved orange/accent Camera orb right beside the expanding pill
@@ -672,6 +682,25 @@ fun HomeScreen(
                     modifier = Modifier.size(24.dp)
                 )
             }
+        }
+
+        pendingDeleteDoc?.let { target ->
+            AlertDialog(
+                onDismissRequest = { pendingDeleteDoc = null },
+                title = { Text(stringResource(R.string.delete_confirm_title)) },
+                text = { Text(stringResource(R.string.delete_confirm_message, target.title)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        pendingDeleteDoc = null
+                        onDeleteDocument(target)
+                    }) { Text(stringResource(R.string.action_delete), color = Color(0xFFDC2626)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingDeleteDoc = null }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
+            )
         }
 
         if (isBusy) {
@@ -1065,32 +1094,15 @@ private fun WordStyleBottomNav(
         )
     }
     val itemBounds = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
-    val pillX = remember { Animatable(0f) }
-    val pillWidth = remember { Animatable(0f) }
-    val initialized = remember { mutableStateOf(false) }
-
-    val targetBounds = itemBounds[activeTab]
-    LaunchedEffect(activeTab, targetBounds) {
-        val (tx, tw) = targetBounds ?: return@LaunchedEffect
-        if (!initialized.value && tw > 0f) {
-            pillX.snapTo(tx)
-            pillWidth.snapTo(tw)
-            initialized.value = true
-        } else if (tw > 0f) {
-            launch {
-                pillX.animateTo(
-                    targetValue = tx,
-                    animationSpec = tween(NavMotionTokens.PILL_MOVE_MS, easing = NavMotionTokens.EASING)
-                )
-            }
-            launch {
-                pillWidth.animateTo(
-                    targetValue = tw,
-                    animationSpec = tween(NavMotionTokens.PILL_MOVE_MS, easing = NavMotionTokens.EASING)
-                )
-            }
-        }
-    }
+    val navTransition = updateTransition(targetState = activeTab, label = "word_nav_transition")
+    val pillX = navTransition.animateFloat(
+        transitionSpec = { tween(NavMotionTokens.PILL_MOVE_MS, easing = NavMotionTokens.EASING) },
+        label = "pill_x"
+    ) { tabIdx -> itemBounds[tabIdx]?.first ?: 0f }
+    val pillWidth = navTransition.animateFloat(
+        transitionSpec = { tween(NavMotionTokens.PILL_MOVE_MS, easing = NavMotionTokens.EASING) },
+        label = "pill_width"
+    ) { tabIdx -> itemBounds[tabIdx]?.second ?: 0f }
 
     val capsuleBg = if (isDark) Color(0xF5161F30) else Color(0xFFFFFFFF)
     val capsuleBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color(0xFFE5E7EB)
@@ -1133,6 +1145,7 @@ private fun WordStyleBottomNav(
                     val selected = activeTab == tab.index
                     val interactionSource = remember { MutableInteractionSource() }
                     val pressed by interactionSource.collectIsPressedAsState()
+                    val showFilled = selected || pressed
                     val label = stringResource(tab.labelRes)
 
                     Box(
@@ -1211,8 +1224,8 @@ private fun WordStyleBottomNav(
 
 @Composable
 private fun QuickChipClean(item: ToolIconItem, isDark: Boolean) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -1220,7 +1233,7 @@ private fun QuickChipClean(item: ToolIconItem, isDark: Boolean) {
             .clip(RoundedCornerShape(18.dp))
             .background(liquidGlassFill(isDark))
             .border(1.dp, if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.9f), RoundedCornerShape(18.dp))
-            .clickable(interactionSource = interaction, indication = ripple(), onClick = item.action)
+            .clickable(interactionSource = interactionSource, indication = ripple(), onClick = item.action)
             .padding(vertical = 12.dp, horizontal = 6.dp)
     ) {
         Box(
@@ -1259,14 +1272,25 @@ private fun ToolCategoryCard(
                 if (rowIdx > 0) Spacer(Modifier.height(14.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
                     rowItems.forEachIndexed { colIdx, item ->
-                        val interaction = remember(item.titleRes) { MutableInteractionSource() }
-                        val pressed by interaction.collectIsPressedAsState()
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val pressed by interactionSource.collectIsPressedAsState()
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(interactionSource = interaction, indication = ripple(), onClick = item.action).padding(vertical = 4.dp, horizontal = 2.dp)
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(interactionSource = interactionSource, indication = ripple(), onClick = item.action)
+                                .padding(vertical = 4.dp, horizontal = 2.dp)
                         ) {
                             Box(modifier = Modifier.size(50.dp).clip(CircleShape).background(item.tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                                AnimatedToolIcon(item.type, item.icon, item.tint, pressed, Modifier.size(24.dp), appearDelayMs = (rowIdx * 4 + colIdx) * 60L)
+                                AnimatedToolIcon(
+                                    type = item.type,
+                                    icon = item.icon,
+                                    tint = item.tint,
+                                    pressed = pressed,
+                                    modifier = Modifier.size(24.dp),
+                                    appearDelayMs = (rowIdx * 4 + colIdx) * 60L
+                                )
                             }
                             Spacer(Modifier.height(6.dp))
                             Text(stringResource(item.titleRes), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)

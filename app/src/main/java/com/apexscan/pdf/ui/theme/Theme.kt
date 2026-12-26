@@ -33,6 +33,30 @@ val LocalAccentPrimary = compositionLocalOf { EmeraldAccent }
 val LocalAccentSecondary = compositionLocalOf { CyanGlow }
 val LocalIsDarkTheme = compositionLocalOf { false }
 
+/**
+ * Mau nhan toi hon de dat do tuong phan cao tren nen trang (light mode),
+ * dac biet voi xanh ngoc, cyan va ho phach.
+ */
+fun accentForLightSurface(raw: Color): Color {
+    val hsl = FloatArray(3)
+    androidx.core.graphics.ColorUtils.colorToHSL(
+        android.graphics.Color.argb(
+            (raw.alpha * 255).toInt(),
+            (raw.red * 255).toInt(),
+            (raw.green * 255).toInt(),
+            (raw.blue * 255).toInt()
+        ),
+        hsl
+    )
+    if (hsl[2] > 0.36f) {
+        hsl[2] = 0.32f
+        hsl[1] = (hsl[1] * 1.05f).coerceAtMost(0.95f)
+    }
+    return Color(androidx.core.graphics.ColorUtils.HSLToColor(hsl))
+}
+
+val LocalAccentContent = compositionLocalOf { EmeraldDark }
+
 fun liquidRimBrush(isDark: Boolean, accentTint: Color = EmeraldAccent): Brush {
     return if (isDark) {
         Brush.linearGradient(
@@ -105,9 +129,11 @@ fun ApexScanTheme(
         error = Color(0xFFFF6961)
     )
 
+    val accentContent = if (useDark) accent else accentForLightSurface(accent)
     CompositionLocalProvider(
         LocalAccentPrimary provides accent,
         LocalAccentSecondary provides secondary,
+        LocalAccentContent provides accentContent,
         LocalIsDarkTheme provides useDark
     ) {
         MaterialTheme(

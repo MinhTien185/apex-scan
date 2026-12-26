@@ -152,7 +152,7 @@
     <string name="nav_tools">Tools</string>
     <string name="quick_access_title">Quick Access</string>
     <string name="see_all_tools">See all</string>
-    <string name="tools_hub_subtitle">19 offline tools organized by workflow</string>
+    <string name="tools_hub_subtitle">20 offline tools organized by workflow</string>
     <!-- v2.0.0 Major Update -->
     <string name="camera_error_title">Camera could not start</string>
     <string name="nav_about">About</string>
@@ -261,4 +261,25 @@
     <string name="viewer_section_security">Security &amp; Output</string>
     <string name="viewer_theme_light">Light</string>
     <string name="viewer_theme_dark">Dark</string>
+    <string name="tool_qr_generate">Create QR</string>
+    <string name="tool_split_book">Split Book</string>
+    <string name="qr_type_text">Text / URL</string>
+    <string name="qr_type_phone">Phone</string>
+    <string name="qr_wifi_ssid">Wi-Fi Name (SSID)</string>
+    <string name="qr_vcard_name">Full Name</string>
+    <string name="qr_input_hint">Enter text or link...</string>
+    <string name="qr_preview_empty">Enter content to preview QR</string>
+    <string name="doc_note_title">Document Note</string>
+    <string name="doc_note_hint">Write a private note for this PDF...</string>
+    <string name="doc_note_saved">Note saved</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="delete_confirm_title">Delete document?</string>
+    <string name="delete_confirm_message">Remove \"%1$s\" from your library?</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_undo">Undo</string>
+    <string name="doc_deleted_snackbar">Deleted \"%1$s\"</string>
+    <string name="remove_stamp_warning_title">Before removing stamp</string>
+    <string name="remove_stamp_warning_body">This filter removes strong red/blue colors and may also erase colored text, logos, or handwriting. Continue?</string>
+    <string name="action_continue">Continue</string>
 </resources>
