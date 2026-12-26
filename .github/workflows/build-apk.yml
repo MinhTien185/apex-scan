@@ -91,7 +91,11 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: if [ -x ./gradlew ]; then ./gradlew assembleRelease assembleDebug --stacktrace --no-daemon; else gradle assembleRelease assembleDebug --stacktrace --no-daemon; fi
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"
+        run: |
+          CMD=$(if [ -x ./gradlew ]; then echo "./gradlew"; else echo "gradle"; fi)
+          $CMD assembleRelease --stacktrace --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"
+          $CMD assembleDebug --stacktrace --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"
 
       - name: Verify APK SHA-256 signature with apksigner
         shell: bash
