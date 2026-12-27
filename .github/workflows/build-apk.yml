@@ -124,6 +124,7 @@ jobs:
 
       - name: Commit organized release folder to GitHub repository
         if: github.event_name != 'pull_request' && (github.event.inputs.commit_releases_to_repo != 'false')
+        continue-on-error: true
         shell: bash
         run: |
           VERSION="${{ steps.meta.outputs.version }}"
@@ -132,6 +133,7 @@ jobs:
           git add "releases/v${VERSION}/"
           if ! git diff --cached --quiet; then
             git commit -m "chore(release): auto-build, SHA-256 sign & organize v${VERSION} [skip ci]"
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
             git push
           else
             echo "No new changes to commit."
