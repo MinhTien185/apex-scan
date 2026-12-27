@@ -352,7 +352,7 @@ fun SplashScreenOverlay(
                         alpha = fadeIn * fadeOut
                         translationY = (1f - fadeIn) * titleSlidePx +
                             logoSizePx * 0.5f +
-                            SplashMotionTokens.TITLE_GAP_DP.dp.toPx() +
+                            SplashMotionTokens.TITLE_GAP_DP.toPx() +
                             16.dp.toPx()
                     }
             ) {

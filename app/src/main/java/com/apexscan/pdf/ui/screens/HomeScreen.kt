@@ -110,7 +110,9 @@ import androidx.compose.material.icons.rounded.TextSnippet
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.ViewDay
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -346,9 +348,9 @@ fun HomeScreen(
                         onDragStart = { totalDrag = 0f },
                         onDragEnd = {
                             if (totalDrag < -90f && activeTab < 2) {
-                                activeTab += 1
+                                onSelectTab(activeTab + 1)
                             } else if (totalDrag > 90f && activeTab > 0) {
-                                activeTab -= 1
+                                onSelectTab(activeTab - 1)
                             }
                             totalDrag = 0f
                         },
