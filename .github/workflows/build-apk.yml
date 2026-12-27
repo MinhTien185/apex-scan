@@ -58,7 +58,7 @@ jobs:
           elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VERSION="${GITHUB_REF#refs/tags/v}"
           else
-            GRADLE_VERSION=$(sed -nE 's/.*versionName[^"]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1 || true)
+            GRADLE_VERSION=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/' || true)
             VERSION="${GRADLE_VERSION:-1.0.${GITHUB_RUN_NUMBER}}"
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
