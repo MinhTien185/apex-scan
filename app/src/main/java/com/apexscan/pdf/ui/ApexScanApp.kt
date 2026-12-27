@@ -75,7 +75,6 @@ import com.apexscan.pdf.ui.screens.CameraScanScreen
 import com.apexscan.pdf.ui.screens.HomeScreen
 import com.apexscan.pdf.ui.screens.PdfPreviewScreen
 import com.apexscan.pdf.ui.screens.ReviewExportScreen
-import com.apexscan.pdf.ui.screens.PdfPlacementScreen
 import com.apexscan.pdf.ui.screens.SignaturePadScreen
 import com.apexscan.pdf.ui.screens.TransformWarpScreen
 import com.apexscan.pdf.util.LocaleManager
@@ -120,8 +119,6 @@ fun ApexScanApp(
     var showWatermarkDialog by remember { mutableStateOf(false) }
     var showLockDialog by remember { mutableStateOf(false) }
     var showLogoOptionsDialog by remember { mutableStateOf(false) }
-    var pendingStampUri by remember { mutableStateOf<Uri?>(null) }
-    var placementReturnTarget by remember { mutableStateOf<AppScreen.PdfPlacement?>(null) }
     var textResultDialogTitle by remember { mutableStateOf<String?>(null) }
     var textResultDialogBody by remember { mutableStateOf("") }
 
@@ -272,11 +269,9 @@ fun ApexScanApp(
     val logoImagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { logoUri ->
-        val targetPdf = activeToolUri
-        if (logoUri == null || targetPdf == null) return@rememberLauncherForActivityResult
+        if (logoUri == null || activeToolUri == null) return@rememberLauncherForActivityResult
         activeLogoUri = logoUri
-        pendingStampUri = logoUri
-        currentScreen = AppScreen.PdfPlacement(targetPdf.toString(), "STAMP")
+        showLogoOptionsDialog = true
     }
 
     fun executeToolOnUri(tool: PdfToolType, uri: Uri) {
@@ -324,7 +319,17 @@ fun ApexScanApp(
                 }
             }
             PdfToolType.SIGN_PDF -> {
-                currentScreen = AppScreen.PdfPlacement(uri.toString(), "SIGN")
+                val sig = pendingSignatureBmp
+                if (sig == null) {
+                    currentScreen = AppScreen.SignaturePad
+                } else {
+                    isBusy = true
+                    scope.launch {
+                        runCatching { withContext(Dispatchers.IO) { PdfExtendedToolkit.stampSignatureOnPdf(context, uri, sig, repository.exportsDir) } }
+                            .onSuccess { doc -> documents = repository.saveDocument(doc); pendingSignatureBmp = null; isBusy = false; showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
+                            .onFailure { e -> isBusy = false; showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
+                    }
+                }
             }
             PdfToolType.SPLIT_BOOK -> {
                 isBusy = true
@@ -416,7 +421,7 @@ fun ApexScanApp(
             PdfToolType.MERGE -> mergePdfPicker.launch(arrayOf("application/pdf"))
             PdfToolType.ID_CARD -> idCardPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             PdfToolType.RESTORE_PHOTO -> restorePhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            PdfToolType.SIGN_PDF -> singlePdfPicker.launch(arrayOf("application/pdf"))
+            PdfToolType.SIGN_PDF -> currentScreen = AppScreen.SignaturePad
             PdfToolType.QR_GENERATE -> showQrGenerateDialog = true
             PdfToolType.OCR_EXTRACT, PdfToolType.SCAN_QR -> ocrOrQrImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             else -> singlePdfPicker.launch(arrayOf("application/pdf"))
@@ -518,73 +523,16 @@ fun ApexScanApp(
                 )
 
                 AppScreen.SignaturePad -> SignaturePadScreen(
-                    onCancel = {
-                        val back = placementReturnTarget
-                        placementReturnTarget = null
-                        currentScreen = back ?: AppScreen.Home
-                    },
+                    onCancel = { currentScreen = AppScreen.Home },
                     onDone = { bmp ->
                         pendingSignatureBmp = bmp
-                        val back = placementReturnTarget
-                        placementReturnTarget = null
-                        if (back != null) {
-                            currentScreen = back
+                        val prevUri = activeToolUri
+                        currentScreen = AppScreen.Home
+                        if (prevUri != null && pendingTool == PdfToolType.SIGN_PDF) {
+                            executeToolOnUri(PdfToolType.SIGN_PDF, prevUri)
                         } else {
-                            val prevUri = activeToolUri
-                            currentScreen = AppScreen.Home
-                            if (prevUri != null && pendingTool == PdfToolType.SIGN_PDF) {
-                                executeToolOnUri(PdfToolType.SIGN_PDF, prevUri)
-                            } else {
-                                pendingTool = PdfToolType.SIGN_PDF
-                                singlePdfPicker.launch(arrayOf("application/pdf"))
-                            }
-                        }
-                    }
-                )
-
-                is AppScreen.PdfPlacement -> PdfPlacementScreen(
-                    pdfUri = Uri.parse(screen.pdfUriString),
-                    initialMode = screen.initialMode,
-                    incomingSignature = pendingSignatureBmp,
-                    incomingStampUri = pendingStampUri,
-                    onConsumeIncomingSignature = { pendingSignatureBmp = null },
-                    onConsumeIncomingStamp = { pendingStampUri = null },
-                    onDrawNewSignature = {
-                        placementReturnTarget = screen
-                        currentScreen = AppScreen.SignaturePad
-                    },
-                    onCancel = {
-                        pendingSignatureBmp = null
-                        pendingStampUri = null
-                        placementReturnTarget = null
-                        currentScreen = AppScreen.Home
-                    },
-                    onApply = { overlays, prefix ->
-                        isBusy = true
-                        val targetUri = Uri.parse(screen.pdfUriString)
-                        currentScreen = AppScreen.Home
-                        pendingSignatureBmp = null
-                        pendingStampUri = null
-                        placementReturnTarget = null
-                        scope.launch {
-                            runCatching {
-                                withContext(Dispatchers.IO) {
-                                    PdfExtendedToolkit.applyOverlaysToPdf(
-                                        context = context,
-                                        pdfUri = targetUri,
-                                        overlays = overlays,
-                                        exportsDir = repository.exportsDir,
-                                        titlePrefix = prefix
-                                    )
-                                }
-                            }.onSuccess { doc ->
-                                documents = repository.saveDocument(doc)
-                                isBusy = false
-                                showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
-                            }.onFailure { e ->
-                                isBusy = false
-                                showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error"))
-                            }
+                            pendingTool = PdfToolType.SIGN_PDF
+                            singlePdfPicker.launch(arrayOf("application/pdf"))
                         }
                     }
                 )

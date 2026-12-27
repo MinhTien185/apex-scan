@@ -282,23 +282,4 @@
     <string name="remove_stamp_warning_title">Before removing stamp</string>
     <string name="remove_stamp_warning_body">This filter removes strong red/blue colors and may also erase colored text, logos, or handwriting. Continue?</string>
     <string name="action_continue">Continue</string>
-    <string name="placement_title">Place Signature &amp; Stamp</string>
-    <string name="placement_count_badge">%d placed</string>
-    <string name="placement_apply">Apply</string>
-    <string name="placement_mode_sign">Sign</string>
-    <string name="placement_mode_stamp">Full Stamp</string>
-    <string name="placement_mode_split">Split Stamp</string>
-    <string name="placement_page_indicator">Page %1$d / %2$d</string>
-    <string name="placement_page_pair">Pages %1$d–%2$d / %3$d</string>
-    <string name="placement_drag_hint">Drag signature or stamp directly, or use X/Y sliders</string>
-    <string name="placement_draw_new">Draw new</string>
-    <string name="placement_duplicate">Duplicate</string>
-    <string name="placement_saved_sigs">Saved signatures (tap to add):</string>
-    <string name="placement_remove_white_bg">Auto-remove white background</string>
-    <string name="placement_pick_stamp">Pick stamp image</string>
-    <string name="placement_split_ratio">Split ratio: %1$d%% / %2$d%%</string>
-    <string name="placement_snap_seam">Snap to seam</string>
-    <string name="placement_size">Size</string>
-    <string name="placement_opacity">Opacity</string>
-    <string name="placement_pdf_load_error">Unable to render PDF preview.</string>
 </resources>

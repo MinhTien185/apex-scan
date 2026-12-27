@@ -27,7 +27,6 @@ import android.provider.MediaStore
 import com.apexscan.pdf.data.ScanDocument
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
-import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.apexscan.pdf.image.ImageDecodeHelper
@@ -658,107 +657,6 @@ object PdfExtendedToolkit {
         }
         return ScanDocument(
             title = "Signed_${System.currentTimeMillis() % 100000}",
-            pdfPath = outFile.absolutePath,
-            sha256 = PdfExporter.computeSha256(outFile),
-            pageCount = totalPages,
-            fileSizeBytes = outFile.length()
-        )
-    }
-
-    data class PdfOverlaySpec(
-        val pageIndex: Int,
-        val bitmap: Bitmap,
-        val xFraction: Float,
-        val yFraction: Float,
-        val widthFraction: Float,
-        val opacity: Float = 1f,
-        val cropLeftFrac: Float = 0f,
-        val cropRightFrac: Float = 1f
-    )
-
-    /**
-     * Vector-preserving PDFBox engine for applying multiple signatures, full stamps,
-     * and split/seal stamps (dấu giáp lai) with custom horizontal crop ratios in one pass.
-     */
-    fun applyOverlaysToPdf(
-        context: Context,
-        pdfUri: Uri,
-        overlays: List<PdfOverlaySpec>,
-        exportsDir: File,
-        titlePrefix: String = "Signed"
-    ): ScanDocument {
-        require(overlays.isNotEmpty()) { "At least one signature or stamp is required." }
-        PDFBoxResourceLoader.init(context.applicationContext)
-        val temp = copyUriToTemp(context, pdfUri, ".pdf") ?: error("Cannot read PDF.")
-        val outFile = buildOutFile(exportsDir, titlePrefix)
-        var totalPages = 0
-        val tempBitmaps = mutableListOf<Bitmap>()
-
-        try {
-            PDDocument.load(temp).use { doc ->
-                totalPages = doc.numberOfPages
-                require(totalPages > 0) { "PDF has no readable pages." }
-
-                overlays.groupBy { it.pageIndex }.forEach { (pageIdx, items) ->
-                    if (pageIdx !in 0 until totalPages) return@forEach
-                    val page = doc.getPage(pageIdx)
-                    val mediaBox = page.mediaBox
-                    val pdfW = mediaBox.width
-                    val pdfH = mediaBox.height
-
-                    PDPageContentStream(
-                        doc,
-                        page,
-                        PDPageContentStream.AppendMode.APPEND,
-                        true,
-                        true
-                    ).use { cs ->
-                        items.forEach { spec ->
-                            val leftF = spec.cropLeftFrac.coerceIn(0f, 0.98f)
-                            val rightF = spec.cropRightFrac.coerceIn(leftF + 0.02f, 1f)
-                            val srcBmp = spec.bitmap
-                            val drawBmp = if (leftF > 0.001f || rightF < 0.999f) {
-                                val cropX = (srcBmp.width * leftF).toInt().coerceIn(0, srcBmp.width - 1)
-                                val cropW = (srcBmp.width * (rightF - leftF)).toInt().coerceIn(1, srcBmp.width - cropX)
-                                Bitmap.createBitmap(srcBmp, cropX, 0, cropW, srcBmp.height).also {
-                                    tempBitmaps.add(it)
-                                }
-                            } else {
-                                srcBmp
-                            }
-
-                            val fullW = pdfW * spec.widthFraction.coerceIn(0.08f, 0.80f)
-                            val drawW = fullW * (rightF - leftF)
-                            val drawH = fullW * (srcBmp.height.toFloat() / srcBmp.width.toFloat().coerceAtLeast(1f))
-
-                            val clampedX = (pdfW * spec.xFraction).coerceIn(0f, (pdfW - drawW).coerceAtLeast(0f))
-                            val topY = (pdfH * spec.yFraction).coerceIn(0f, (pdfH - drawH).coerceAtLeast(0f))
-                            val pdfY = (pdfH - topY - drawH).coerceIn(0f, (pdfH - drawH).coerceAtLeast(0f))
-
-                            val pdImage = LosslessFactory.createFromImage(doc, drawBmp)
-                            val alpha = spec.opacity.coerceIn(0.1f, 1f)
-                            if (alpha < 0.99f) {
-                                cs.saveGraphicsState()
-                                val gs = PDExtendedGraphicsState()
-                                gs.nonStrokingAlphaConstant = alpha
-                                cs.setGraphicsStateParameters(gs)
-                                cs.drawImage(pdImage, clampedX, pdfY, drawW, drawH)
-                                cs.restoreGraphicsState()
-                            } else {
-                                cs.drawImage(pdImage, clampedX, pdfY, drawW, drawH)
-                            }
-                        }
-                    }
-                }
-                doc.save(outFile)
-            }
-        } finally {
-            tempBitmaps.forEach { if (!it.isRecycled) it.recycle() }
-            temp.delete()
-        }
-
-        return ScanDocument(
-            title = "${titlePrefix}_${System.currentTimeMillis() % 100000}",
             pdfPath = outFile.absolutePath,
             sha256 = PdfExporter.computeSha256(outFile),
             pageCount = totalPages,

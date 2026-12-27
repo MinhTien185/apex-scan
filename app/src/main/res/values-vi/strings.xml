@@ -282,23 +282,4 @@
     <string name="remove_stamp_warning_title">Lưu ý trước khi xóa dấu</string>
     <string name="remove_stamp_warning_body">Bộ lọc này lọc bỏ màu đỏ/xanh đậm nên có thể xóa luôn cả chữ, logo hoặc nét bút có màu khác. Bạn vẫn muốn tiếp tục?</string>
     <string name="action_continue">Tiếp tục</string>
-    <string name="placement_title">Đặt vị trí chữ ký &amp; dấu</string>
-    <string name="placement_count_badge">%d mục đã đặt</string>
-    <string name="placement_apply">Áp dụng</string>
-    <string name="placement_mode_sign">Ký tên</string>
-    <string name="placement_mode_stamp">Dấu full</string>
-    <string name="placement_mode_split">Giáp lai</string>
-    <string name="placement_page_indicator">Trang %1$d / %2$d</string>
-    <string name="placement_page_pair">Cặp trang %1$d–%2$d / %3$d</string>
-    <string name="placement_drag_hint">Kéo trực tiếp chữ ký/dấu hoặc chỉnh thanh trượt X/Y</string>
-    <string name="placement_draw_new">Vẽ mới</string>
-    <string name="placement_duplicate">Nhân bản</string>
-    <string name="placement_saved_sigs">Chữ ký đã lưu (chạm để thêm nhanh):</string>
-    <string name="placement_remove_white_bg">Tự tách nền trắng cho con dấu</string>
-    <string name="placement_pick_stamp">Chọn ảnh con dấu</string>
-    <string name="placement_split_ratio">Tỉ lệ chia: %1$d%% / %2$d%%</string>
-    <string name="placement_snap_seam">Căn mép giáp lai</string>
-    <string name="placement_size">Kích thước</string>
-    <string name="placement_opacity">Độ đậm</string>
-    <string name="placement_pdf_load_error">Không thể hiển thị bản xem trước PDF.</string>
 </resources>
