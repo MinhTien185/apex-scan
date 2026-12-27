@@ -127,4 +127,8 @@ sealed interface AppScreen {
     data class Transform(val pageIndex: Int) : AppScreen
     data object SignaturePad : AppScreen
     data class PdfPreview(val document: ScanDocument) : AppScreen
+    data class PdfPlacement(
+        val pdfUriString: String,
+        val initialMode: String = "SIGN"
+    ) : AppScreen
 }
