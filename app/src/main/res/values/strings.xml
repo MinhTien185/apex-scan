@@ -301,4 +301,22 @@
     <string name="placement_size">Size</string>
     <string name="placement_opacity">Opacity</string>
     <string name="placement_pdf_load_error">Unable to render PDF preview.</string>
+    <string name="viewer_search_hint">Find in document</string>
+    <string name="viewer_send_file">Send file…</string>
+    <string name="viewer_download">Download</string>
+    <string name="viewer_saved">Saved</string>
+    <string name="viewer_save_failed">Could not save</string>
+    <string name="viewer_extract_text">Extract text</string>
+    <string name="viewer_copy">Copy</string>
+    <string name="viewer_ocr_failed">Text recognition failed</string>
+    <string name="viewer_pages">Pages</string>
+    <string name="viewer_edit_pdf">Edit PDF</string>
+    <string name="viewer_fullscreen">Full screen</string>
+    <string name="viewer_read_aloud">Read aloud</string>
+    <string name="viewer_tts_unavailable">Text-to-speech is not available</string>
+    <string name="viewer_comment">Note</string>
+    <string name="viewer_fill_sign">Fill &amp; Sign</string>
+    <string name="viewer_tools">Tools</string>
+    <string name="viewer_tab_all">All</string>
+    <string name="viewer_watermark">Watermark</string>
 </resources>

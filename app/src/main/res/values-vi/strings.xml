@@ -301,4 +301,22 @@
     <string name="placement_size">Kích thước</string>
     <string name="placement_opacity">Độ đậm</string>
     <string name="placement_pdf_load_error">Không thể hiển thị bản xem trước PDF.</string>
+    <string name="viewer_search_hint">Tìm trong tài liệu</string>
+    <string name="viewer_send_file">Gửi tệp…</string>
+    <string name="viewer_download">Tải xuống</string>
+    <string name="viewer_saved">Đã lưu</string>
+    <string name="viewer_save_failed">Không lưu được</string>
+    <string name="viewer_extract_text">Trích xuất văn bản</string>
+    <string name="viewer_copy">Sao chép</string>
+    <string name="viewer_ocr_failed">Không nhận dạng được chữ</string>
+    <string name="viewer_pages">Các trang</string>
+    <string name="viewer_edit_pdf">Chỉnh sửa PDF</string>
+    <string name="viewer_fullscreen">Toàn màn hình</string>
+    <string name="viewer_read_aloud">Đọc to</string>
+    <string name="viewer_tts_unavailable">Máy chưa có công cụ đọc văn bản</string>
+    <string name="viewer_comment">Ghi chú</string>
+    <string name="viewer_fill_sign">Điền và ký</string>
+    <string name="viewer_tools">Công cụ</string>
+    <string name="viewer_tab_all">Tất cả</string>
+    <string name="viewer_watermark">Thêm watermark</string>
 </resources>
