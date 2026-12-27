@@ -1,0 +1,2 @@
+65bb1449b4b9dd261c8d1b7b4d15dee7211b033b5dfa3554aa2fcfce0c944f42  app-debug.apk
+69f93bdb2cb2a21df0d5d6e14659b21bbd004aa173acf2d1d1c8a9a212760e2a  app-release.apk
