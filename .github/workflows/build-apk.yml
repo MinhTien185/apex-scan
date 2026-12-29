@@ -91,6 +91,17 @@ jobs:
             exit 1
           fi
 
+      - name: Remove duplicate legacy logo PNGs if WebP exists
+        run: |
+          for w in app/src/main/res/drawable/apexscan_logo*.webp; do
+            [ -f "$w" ] || continue
+            p="${w%.webp}.png"
+            if [ -f "$p" ]; then
+              echo "Removing duplicate legacy PNG: $p"
+              rm -f "$p"
+            fi
+          done
+
       - name: Build signed Release & Debug APKs
         env:
           APP_VERSION_NAME: ${{ steps.meta.outputs.version }}
@@ -111,6 +122,8 @@ jobs:
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           RELEASE_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           echo "Verifying: $RELEASE_APK"
+          echo "### APK Size Report (APK_SIZE_REPORT)" >> "$GITHUB_STEP_SUMMARY"
+          ls -lh "$RELEASE_APK" | tee -a "$GITHUB_STEP_SUMMARY"
           "$APKSIGNER" verify --verbose --print-certs "$RELEASE_APK" | tee signing/APKSIGNER_VERIFY.txt
 
       - name: Organize release artifacts (no nested zip)
