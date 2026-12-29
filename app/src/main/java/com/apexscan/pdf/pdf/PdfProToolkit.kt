@@ -50,7 +50,7 @@ object PdfProToolkit {
         return ScanDocument(
             title = title,
             pdfPath = file.absolutePath,
-            sha256 = PdfToolkit.computeSha256(file),
+            sha256 = PdfExporter.computeSha256(file),
             pageCount = pageCount,
             fileSizeBytes = file.length()
         )
