@@ -31,7 +31,7 @@ import com.apexscan.pdf.data.PdfToolType
 import com.apexscan.pdf.ui.components.ApexIcon
 import com.apexscan.pdf.ui.components.ApexIconId
 
-data class ViewerTool(val icon: ImageVector, val label: Int, val tint: Color, val apexIcon: ApexIconId? = viewerLabelToApexIcon(label), val action: () -> Unit)
+data class ViewerTool(val icon: ImageVector, val label: Int, val tint: Color, val action: () -> Unit, val apexIcon: ApexIconId? = viewerLabelToApexIcon(label))
 
 /** Bảng công cụ dạng lưới 4 cột, có thể chia tab. */
 @OptIn(ExperimentalMaterial3Api::class)
