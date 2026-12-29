@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- Exclude sensitive user documents, scanned pages, signatures and index from legacy cloud backup -->
+    <!-- Strictly allowlist harmless UI preferences; exclude all documents, notes, signatures, indices and cache -->
+    <include domain="sharedpref" path="apexscan_settings.xml" />
+    <exclude domain="file" path="." />
     <exclude domain="file" path="exports/" />
     <exclude domain="file" path="pages/" />
     <exclude domain="file" path="signatures/" />
-    <exclude domain="file" path="document_index.json" />
+    <exclude domain="file" path="documents_index.json" />
+    <exclude domain="file" path="documents_index.json.bak" />
     <exclude domain="file" path="document_notes.json" />
     <exclude domain="cache" path="." />
-    <!-- Keep harmless UI preferences -->
-    <include domain="sharedpref" path="apexscan_settings.xml" />
 </full-backup-content>

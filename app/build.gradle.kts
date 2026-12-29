@@ -36,8 +36,8 @@ android {
         applicationId = "com.apexscan.pdf"
         minSdk = 24
         targetSdk = 35
-        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull()) ?: 48
-        versionName = System.getenv("APP_VERSION_NAME") ?: "4.5.0"
+        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull()) ?: 50
+        versionName = System.getenv("APP_VERSION_NAME") ?: "5.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         androidResources {
@@ -45,14 +45,24 @@ android {
         }
     }
 
+    val releaseKsPath = signingProp("KEYSTORE_FILE", "storeFile", "signing/apexscan-fixed.jks")
+    val releaseKsFile = file(releaseKsPath).let { if (it.exists()) it else rootProject.file("app/$releaseKsPath") }
+    val releaseStorePass = signingProp("KEYSTORE_PASSWORD", "storePassword")
+    val releaseKeyAlias = signingProp("KEY_ALIAS", "keyAlias")
+    val releaseKeyPass = signingProp("KEY_PASSWORD", "keyPassword")
+    val hasReleaseSigning = releaseKsFile.exists() &&
+        releaseStorePass.isNotBlank() &&
+        releaseKeyAlias.isNotBlank() &&
+        releaseKeyPass.isNotBlank()
+
     signingConfigs {
         create("fixedRelease") {
-            val ksPath = signingProp("KEYSTORE_FILE", "storeFile", "signing/apexscan-fixed.jks")
-            val resolvedFile = file(ksPath).let { if (it.exists()) it else rootProject.file("app/$ksPath") }
-            storeFile = resolvedFile
-            storePassword = signingProp("KEYSTORE_PASSWORD", "storePassword")
-            keyAlias = signingProp("KEY_ALIAS", "keyAlias")
-            keyPassword = signingProp("KEY_PASSWORD", "keyPassword")
+            if (hasReleaseSigning) {
+                storeFile = releaseKsFile
+                storePassword = releaseStorePass
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPass
+            }
             enableV1Signing = true
             enableV2Signing = true
             enableV3Signing = true
@@ -63,14 +73,17 @@ android {
         release {
             isMinifyEnabled = false
             isShrinkResources = false
-            signingConfig = signingConfigs.getByName("fixedRelease")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("fixedRelease")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
         }
         debug {
-            signingConfig = signingConfigs.getByName("fixedRelease")
+            // Separate Debug signing: always uses standard Android debug keystore (never requires release secrets)
+            signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }

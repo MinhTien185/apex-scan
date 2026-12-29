@@ -41,15 +41,16 @@ enum class LogoStyle(
     LUNAR_NEW_YEAR(R.string.logo_lunar, R.drawable.apexscan_logo_lunar, "com.apexscan.pdf.MainActivityLunar"),
     NEW_YEAR(R.string.logo_newyear, R.drawable.apexscan_logo_newyear, "com.apexscan.pdf.MainActivityNewYear"),
     NOEL(R.string.logo_noel, R.drawable.apexscan_logo_noel, "com.apexscan.pdf.MainActivityNoel"),
-    HALLOWEEN(R.string.logo_halloween, R.drawable.apexscan_logo_halloween, "com.apexscan.pdf.MainActivityHalloween")
+    HALLOWEEN(R.string.logo_halloween, R.drawable.apexscan_logo_halloween, "com.apexscan.pdf.MainActivityHalloween"),
+    CYAN(R.string.logo_cyan, R.drawable.apexscan_logo_cyan, "com.apexscan.pdf.MainActivityCyan"),
+    VIOLET(R.string.logo_violet, R.drawable.apexscan_logo_violet, "com.apexscan.pdf.MainActivityViolet"),
+    GOLD(R.string.logo_gold, R.drawable.apexscan_logo_gold, "com.apexscan.pdf.MainActivityGold"),
+    GREEN(R.string.logo_green, R.drawable.apexscan_logo_green, "com.apexscan.pdf.MainActivityGreen"),
+    PINK(R.string.logo_pink, R.drawable.apexscan_logo_pink, "com.apexscan.pdf.MainActivityPink")
 }
 
 object LauncherIconSwitcher {
-    private val legacyAliases = listOf(
-        "com.apexscan.pdf.MainActivityCyan",
-        "com.apexscan.pdf.MainActivityViolet",
-        "com.apexscan.pdf.MainActivityGold"
-    )
+    private val legacyAliases = emptyList<String>()
 
     fun apply(context: Context, style: LogoStyle) {
         val pm = context.packageManager

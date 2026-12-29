@@ -77,3 +77,8 @@ After pushing, GitHub Actions will automatically:
 - **v4.3.0 (build 46) — P1 Smart Scan**: Pure JVM live coaching advisor (`ScanQualityAdvisor`) for framing area, skew angle, focus sharpness, and capture readiness in `CameraScanScreen`.
 - **v4.4.0 (build 47) — P2 Intelligence**: Offline VI/EN classifier (8 categories), smart filename suggestions, key-field extraction, and extractive quick summaries (`DocumentIntelligenceEngine`).
 - **v4.5.0 (build 48) — P2 Ecosystem**: Portable RFC-4180 CSV & Markdown library catalog export and identity-deduplicating merge (`LibraryBackupManager`).
+
+## v5.0.0 (build 49) — Security, Wiring & Clean Architecture
+- **Phase 1 (Security & Stability)**: Removed committed `.jks` and plaintext `keystore.properties` (GitHub Secrets-first CI); separated Debug (Android default debug key) and Release (`fixedRelease` only when secrets present) signing; fixed `backup_rules.xml` & `data_extraction_rules.xml` to exclude `documents_index.json` + `.bak` and strictly allowlist `apexscan_settings.xml`; hardened `.gitignore`.
+- **Phase 2 (Feature Wiring)**: Connected `ApexScanViewModel` `TaskUiState` and `BackupUseCases` (`exportLibraryBackup` CSV/Markdown share via `FileProvider`) inside `ApexScanApp.kt`; hardened `PdfProToolkit.applyTrueRedactions` against zero-area/out-of-bounds rects; added `ArchitectureUseCasesTest.kt`.
+- **Phase 3 (Clean Architecture & UI)**: Established `domain/{documents,scanner,pdf,ocr,backup}`, `data/{repository,local,preferences}`, and `ui/{navigation,dashboard,documents,scanner,pdf/{organizer,editor,viewer,export},tools,tasks,settings,components}` with `DesignSystemTokens.kt`.

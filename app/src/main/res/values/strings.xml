@@ -365,4 +365,6 @@
     <string name="eco_export_csv">Export library CSV</string>
     <string name="eco_export_markdown">Export library summary</string>
     <string name="eco_backup_ready">Library backup ready</string>
+    <string name="logo_green">Green</string>
+    <string name="logo_pink">Pink</string>
 </resources>

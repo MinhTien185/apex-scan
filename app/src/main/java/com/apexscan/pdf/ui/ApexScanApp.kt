@@ -71,6 +71,10 @@ import com.apexscan.pdf.ui.screens.QrGeneratorDialog
 import com.apexscan.pdf.pdf.PdfExporter
 import com.apexscan.pdf.pdf.PdfExtendedToolkit
 import com.apexscan.pdf.pdf.PdfProToolkit
+import com.apexscan.pdf.data.local.LocalStoragePaths
+import com.apexscan.pdf.domain.backup.BackupUseCases
+import com.apexscan.pdf.domain.ocr.OcrUseCases
+import com.apexscan.pdf.ui.documents.DocumentInsightDialog
 import com.apexscan.pdf.pdf.PdfToolkit
 import com.apexscan.pdf.ui.screens.CameraScanScreen
 import com.apexscan.pdf.ui.screens.HomeScreen
@@ -428,6 +432,31 @@ fun ApexScanApp(
         }
     }
 
+    fun exportLibraryBackup(asCsv: Boolean) {
+        scope.launch {
+            isBusy = true
+            apexViewModel.startTask(context.getString(if (asCsv) R.string.eco_export_csv else R.string.eco_export_markdown))
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val outDir = LocalStoragePaths.cacheExportsDir(context)
+                    val ext = if (asCsv) "csv" else "md"
+                    val outFile = java.io.File(outDir, "apexscan_library_${System.currentTimeMillis() % 100000}.$ext")
+                    val content = if (asCsv) BackupUseCases.exportCsv(documents) else BackupUseCases.exportMarkdown(documents)
+                    outFile.writeText(content, Charsets.UTF_8)
+                    outFile
+                }
+            }.onSuccess { file ->
+                isBusy = false
+                apexViewModel.finishTask()
+                shareExportedFile(file, if (asCsv) "text/csv" else "text/markdown", context.getString(R.string.eco_backup_ready))
+            }.onFailure { e ->
+                isBusy = false
+                apexViewModel.failTask(e)
+                showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error"))
+            }
+        }
+    }
+
     fun openGalleryPicker() {
         galleryPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
@@ -579,6 +608,7 @@ fun ApexScanApp(
                     onExport = { plan ->
                         scope.launch {
                             isBusy = true
+                            apexViewModel.startTask(context.getString(R.string.pro_organizer_title))
                             val title = "Organized_${System.currentTimeMillis() % 100000}"
                             runCatching {
                                 withContext(Dispatchers.IO) {
@@ -593,10 +623,12 @@ fun ApexScanApp(
                             }.onSuccess { doc ->
                                 documents = repository.saveDocument(doc)
                                 isBusy = false
+                                apexViewModel.finishTask()
                                 currentScreen = AppScreen.Home
                                 showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
                             }.onFailure { e ->
                                 isBusy = false
+                                apexViewModel.failTask(e)
                                 showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error"))
                             }
                         }

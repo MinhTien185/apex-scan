@@ -9,3 +9,11 @@
 .externalNativeBuild
 .cxx
 *.apk.tmp
+
+# Signing secrets (never commit)
+*.jks
+*.keystore
+keystore.properties
+app/signing/*.jks
+signing/*.jks
+keystore_b64.txt

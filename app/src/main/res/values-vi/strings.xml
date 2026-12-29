@@ -365,4 +365,6 @@
     <string name="eco_export_csv">Xuất danh sách thư viện (CSV)</string>
     <string name="eco_export_markdown">Xuất tóm tắt thư viện (Markdown)</string>
     <string name="eco_backup_ready">Đã tạo bản sao lưu thư viện</string>
+    <string name="logo_green">Xanh lá</string>
+    <string name="logo_pink">Hồng</string>
 </resources>

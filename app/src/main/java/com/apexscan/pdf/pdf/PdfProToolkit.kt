@@ -108,7 +108,9 @@ object PdfProToolkit {
         val tempSrc = copyUriToTemp(context, sourceUri)
         outputDir.mkdirs()
         val outFile = File(outputDir, "${sanitizeTitle(outputTitle)}.pdf")
-        val byPage = redactions.groupBy { it.pageIndex }
+        val validRedactions = redactions.filter { it.pageIndex >= 0 && it.widthNorm > 0.005f && it.heightNorm > 0.005f }
+        require(validRedactions.isNotEmpty()) { "No valid redaction areas provided." }
+        val byPage = validRedactions.groupBy { it.pageIndex }
 
         try {
             ParcelFileDescriptor.open(tempSrc, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
