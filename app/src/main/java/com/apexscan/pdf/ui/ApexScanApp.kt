@@ -87,6 +87,12 @@ import com.apexscan.pdf.data.local.LocalStoragePaths
 import com.apexscan.pdf.domain.backup.BackupUseCases
 import com.apexscan.pdf.domain.ocr.OcrUseCases
 import com.apexscan.pdf.ui.documents.DocumentInsightDialog
+import com.apexscan.pdf.ui.components.CompressPdfDialog
+import com.apexscan.pdf.ui.components.LockPdfDialog
+import com.apexscan.pdf.ui.components.LogoWatermarkOptionsDialog
+import com.apexscan.pdf.ui.components.SplitPdfDialog
+import com.apexscan.pdf.ui.components.TextResultDialog
+import com.apexscan.pdf.ui.components.WatermarkPdfDialog
 import com.apexscan.pdf.pdf.PdfToolkit
 import com.apexscan.pdf.ui.screens.CameraScanScreen
 import com.apexscan.pdf.ui.screens.HomeScreen
@@ -826,189 +832,114 @@ fun ApexScanApp(
 
     // Logo Watermark Styles Dialog (Center / Tiled / Corner / Header + Opacity + Size!)
     if (showLogoOptionsDialog && activeToolUri != null && activeLogoUri != null) {
-        var placement by remember { mutableStateOf(LogoPlacement.CENTER) }
-        var opacity by remember { mutableFloatStateOf(0.35f) }
-        var scaleFrac by remember { mutableFloatStateOf(0.38f) }
-        AlertDialog(
-            onDismissRequest = { showLogoOptionsDialog = false },
-            title = { Text(stringResource(R.string.logo_style_dialog_title)) },
-            text = {
-                Column {
-                    LogoPlacement.entries.chunked(2).forEach { row ->
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            row.forEach { p ->
-                                FilterChip(
-                                    selected = placement == p,
-                                    onClick = { placement = p },
-                                    label = { Text(stringResource(p.labelRes)) },
-                                    modifier = Modifier.weight(1f).padding(end = 6.dp)
-                                )
-                            }
+        LogoWatermarkOptionsDialog(
+            onDismiss = { showLogoOptionsDialog = false },
+            onApply = { placement, alpha, scaleFrac ->
+                val pdfU = activeToolUri ?: return@LogoWatermarkOptionsDialog
+                val logoU = activeLogoUri ?: return@LogoWatermarkOptionsDialog
+                showLogoOptionsDialog = false
+                apexViewModel.startTask()
+                scope.launch {
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            PdfExtendedToolkit.addLogoWatermark(
+                                context = context,
+                                pdfUri = pdfU,
+                                logoUri = logoU,
+                                exportsDir = repository.exportsDir,
+                                alpha = alpha,
+                                scaleFraction = scaleFrac,
+                                placement = placement
+                            )
                         }
+                    }.onSuccess { doc ->
+                        documents = repository.saveDocument(doc)
+                        apexViewModel.finishTask()
+                        showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
+                    }.onFailure { e ->
+                        apexViewModel.finishTask()
+                        showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error"))
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(stringResource(R.string.logo_opacity_label, (opacity * 100).roundToInt()))
-                    Slider(value = opacity, onValueChange = { opacity = it }, valueRange = 0.1f..0.9f)
-                    Text(stringResource(R.string.logo_size_label, (scaleFrac * 100).roundToInt()))
-                    Slider(value = scaleFrac, onValueChange = { scaleFrac = it }, valueRange = 0.16f..0.68f)
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val pdfU = activeToolUri ?: return@TextButton
-                    val logoU = activeLogoUri ?: return@TextButton
-                    showLogoOptionsDialog = false
-                    apexViewModel.startTask()
-                    scope.launch {
-                        runCatching {
-                            withContext(Dispatchers.IO) {
-                                PdfExtendedToolkit.addLogoWatermark(
-                                    context = context,
-                                    pdfUri = pdfU,
-                                    logoUri = logoU,
-                                    exportsDir = repository.exportsDir,
-                                    alpha = (opacity * 255).roundToInt(),
-                                    scaleFraction = scaleFrac,
-                                    placement = placement
-                                )
-                            }
-                        }.onSuccess { doc ->
-                            documents = repository.saveDocument(doc)
-                            apexViewModel.finishTask()
-                            showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
-                        }.onFailure { e ->
-                            apexViewModel.finishTask()
-                            showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error"))
-                        }
-                    }
-                }) { Text(stringResource(R.string.apply)) }
-            },
-            dismissButton = { TextButton(onClick = { showLogoOptionsDialog = false }) { Text(stringResource(R.string.cancel)) } }
+            }
         )
     }
 
     if (showSplitDialog && activeToolUri != null) {
-        var rangeText by remember { mutableStateOf("1-${activeToolPageCount.coerceAtLeast(1)}") }
-        AlertDialog(
-            onDismissRequest = { showSplitDialog = false },
-            title = { Text(stringResource(R.string.split_dialog_title)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.split_page_info, activeToolPageCount))
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(value = rangeText, onValueChange = { rangeText = it }, label = { Text(stringResource(R.string.split_range_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        SplitPdfDialog(
+            pageCount = activeToolPageCount,
+            onDismiss = { showSplitDialog = false },
+            onApply = { rangeText ->
+                val uri = activeToolUri ?: return@SplitPdfDialog
+                showSplitDialog = false
+                apexViewModel.startTask()
+                scope.launch {
+                    runCatching { withContext(Dispatchers.IO) { PdfToolkit.splitPdf(context, uri, rangeText, "Split_${System.currentTimeMillis() % 100000}", repository.exportsDir) } }
+                        .onSuccess { doc -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
+                        .onFailure { apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_invalid_range)) }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val uri = activeToolUri ?: return@TextButton
-                    showSplitDialog = false
-                    apexViewModel.startTask()
-                    scope.launch {
-                        runCatching { withContext(Dispatchers.IO) { PdfToolkit.splitPdf(context, uri, rangeText, "Split_${System.currentTimeMillis() % 100000}", repository.exportsDir) } }
-                            .onSuccess { doc -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
-                            .onFailure { apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_invalid_range)) }
-                    }
-                }) { Text(stringResource(R.string.apply)) }
-            },
-            dismissButton = { TextButton(onClick = { showSplitDialog = false }) { Text(stringResource(R.string.cancel)) } }
+            }
         )
     }
 
     if (showCompressDialog && activeToolUri != null) {
-        var selectedPreset by remember { mutableStateOf(CompressPreset.BALANCED) }
-        AlertDialog(
-            onDismissRequest = { showCompressDialog = false },
-            title = { Text(stringResource(R.string.compress_dialog_title)) },
-            text = {
-                Column {
-                    listOf(
-                        CompressPreset.HIGH to R.string.compress_level_light,
-                        CompressPreset.BALANCED to R.string.compress_level_balanced,
-                        CompressPreset.COMPACT to R.string.compress_level_strong
-                    ).forEach { (preset, labelRes) ->
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { selectedPreset = preset }.padding(vertical = 4.dp)) {
-                            RadioButton(selected = selectedPreset == preset, onClick = { selectedPreset = preset })
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(labelRes))
-                        }
-                    }
+        CompressPdfDialog(
+            onDismiss = { showCompressDialog = false },
+            onApply = { selectedPreset ->
+                val uri = activeToolUri ?: return@CompressPdfDialog
+                showCompressDialog = false
+                apexViewModel.startTask()
+                scope.launch {
+                    runCatching { withContext(Dispatchers.IO) { PdfToolkit.compressPdf(context, uri, selectedPreset, "Compressed_${System.currentTimeMillis() % 100000}", repository.exportsDir) } }
+                        .onSuccess { (doc, orig) -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_success_compress, PdfToolkit.formatFileSize(orig), PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
+                        .onFailure { e -> apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val uri = activeToolUri ?: return@TextButton
-                    showCompressDialog = false
-                    apexViewModel.startTask()
-                    scope.launch {
-                        runCatching { withContext(Dispatchers.IO) { PdfToolkit.compressPdf(context, uri, selectedPreset, "Compressed_${System.currentTimeMillis() % 100000}", repository.exportsDir) } }
-                            .onSuccess { (doc, orig) -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_success_compress, PdfToolkit.formatFileSize(orig), PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
-                            .onFailure { e -> apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
-                    }
-                }) { Text(stringResource(R.string.apply)) }
-            },
-            dismissButton = { TextButton(onClick = { showCompressDialog = false }) { Text(stringResource(R.string.cancel)) } }
+            }
         )
     }
 
     if (showWatermarkDialog && activeToolUri != null) {
-        val defaultStamp = stringResource(R.string.watermark_default)
-        var stampText by remember { mutableStateOf(defaultStamp) }
-        AlertDialog(
-            onDismissRequest = { showWatermarkDialog = false },
-            title = { Text(stringResource(R.string.watermark_dialog_title)) },
-            text = { OutlinedTextField(value = stampText, onValueChange = { stampText = it }, label = { Text(stringResource(R.string.watermark_text_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = {
-                TextButton(onClick = {
-                    val uri = activeToolUri ?: return@TextButton
-                    showWatermarkDialog = false
-                    apexViewModel.startTask()
-                    scope.launch {
-                        runCatching { withContext(Dispatchers.IO) { PdfToolkit.watermarkPdf(context, uri, stampText, "Watermarked_${System.currentTimeMillis() % 100000}", repository.exportsDir) } }
-                            .onSuccess { doc -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
-                            .onFailure { e -> apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
-                    }
-                }) { Text(stringResource(R.string.apply)) }
-            },
-            dismissButton = { TextButton(onClick = { showWatermarkDialog = false }) { Text(stringResource(R.string.cancel)) } }
+        WatermarkPdfDialog(
+            onDismiss = { showWatermarkDialog = false },
+            onApply = { stampText ->
+                val uri = activeToolUri ?: return@WatermarkPdfDialog
+                showWatermarkDialog = false
+                apexViewModel.startTask()
+                scope.launch {
+                    runCatching { withContext(Dispatchers.IO) { PdfToolkit.watermarkPdf(context, uri, stampText, "Watermarked_${System.currentTimeMillis() % 100000}", repository.exportsDir) } }
+                        .onSuccess { doc -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
+                        .onFailure { e -> apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
+                }
+            }
         )
     }
 
     if (showLockDialog && activeToolUri != null) {
-        var passwordText by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showLockDialog = false },
-            title = { Text(stringResource(R.string.lock_dialog_title)) },
-            text = { OutlinedTextField(value = passwordText, onValueChange = { passwordText = it }, label = { Text(stringResource(R.string.lock_password_label)) }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()) },
-            confirmButton = {
-                TextButton(enabled = passwordText.isNotBlank(), onClick = {
-                    val uri = activeToolUri ?: return@TextButton
-                    showLockDialog = false
-                    apexViewModel.startTask()
-                    scope.launch {
-                        runCatching { withContext(Dispatchers.IO) { AdvancedToolsEngine.lockPdfWithPassword(context, uri, passwordText, repository.exportsDir) } }
-                            .onSuccess { doc -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.lock_success, doc.title)) }
-                            .onFailure { e -> apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
-                    }
-                }) { Text(stringResource(R.string.apply)) }
-            },
-            dismissButton = { TextButton(onClick = { showLockDialog = false }) { Text(stringResource(R.string.cancel)) } }
+        LockPdfDialog(
+            onDismiss = { showLockDialog = false },
+            onApply = { passwordText ->
+                val uri = activeToolUri ?: return@LockPdfDialog
+                showLockDialog = false
+                apexViewModel.startTask()
+                scope.launch {
+                    runCatching { withContext(Dispatchers.IO) { AdvancedToolsEngine.lockPdfWithPassword(context, uri, passwordText, repository.exportsDir) } }
+                        .onSuccess { doc -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.lock_success, doc.title)) }
+                        .onFailure { e -> apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
+                }
+            }
         )
     }
 
-    if (textResultDialogTitle != null) {
-        AlertDialog(
-            onDismissRequest = { textResultDialogTitle = null },
-            title = { Text(textResultDialogTitle!!) },
-            text = { OutlinedTextField(value = textResultDialogBody, onValueChange = { textResultDialogBody = it }, modifier = Modifier.fillMaxWidth().height(200.dp)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    clipboardManager.setText(AnnotatedString(textResultDialogBody))
-                    showMsg(context.getString(R.string.copied_to_clipboard))
-                    textResultDialogTitle = null
-                }) { Text(stringResource(R.string.copy_text)) }
-            },
-            dismissButton = { TextButton(onClick = { textResultDialogTitle = null }) { Text(stringResource(R.string.cancel)) } }
+    textResultDialogTitle?.let { dialogTitle ->
+        TextResultDialog(
+            title = dialogTitle,
+            initialBody = textResultDialogBody,
+            onDismiss = { textResultDialogTitle = null },
+            onCopy = { copiedText ->
+                clipboardManager.setText(AnnotatedString(copiedText))
+                showMsg(context.getString(R.string.copied_to_clipboard))
+                textResultDialogTitle = null
+            }
         )
     }
 }
