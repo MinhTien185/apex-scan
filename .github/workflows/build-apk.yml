@@ -64,7 +64,7 @@ jobs:
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "code=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
 
-      - name: Prepare signing keystore (repo file or GitHub Secrets)
+      - name: Prepare signing keystore (GitHub Secrets first, fallback to repo file)
         shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -73,15 +73,21 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           mkdir -p app/signing signing
-          if [ -f "app/signing/apexscan-fixed.jks" ]; then
-            echo "Using existing repository keystore: app/signing/apexscan-fixed.jks"
-          elif [ -n "${KEYSTORE_BASE64}" ] && [ -n "${KEYSTORE_PASSWORD}" ] && [ -n "${KEY_ALIAS}" ] && [ -n "${KEY_PASSWORD}" ]; then
+          if [ -n "${KEYSTORE_BASE64}" ] && [ -n "${KEYSTORE_PASSWORD}" ] && [ -n "${KEY_ALIAS}" ] && [ -n "${KEY_PASSWORD}" ]; then
             printf '%s' "${KEYSTORE_BASE64}" | tr -d '\n\r ' | base64 --decode > app/signing/apexscan-fixed.jks
-            echo "Loaded signing keystore from GitHub Secrets."
+            cat > keystore.properties <<EOF
+          storeFile=signing/apexscan-fixed.jks
+          storePassword=${KEYSTORE_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          keyPassword=${KEY_PASSWORD}
+          EOF
+            echo "Loaded signing keystore and credentials from GitHub Secrets."
+          elif [ -f "app/signing/apexscan-fixed.jks" ]; then
+            echo "Using existing repository keystore: app/signing/apexscan-fixed.jks"
           else
             echo "ERROR: No signing keystore found." >&2
-            echo "Either commit app/signing/apexscan-fixed.jks + keystore.properties in your private repo," >&2
-            echo "or add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD in GitHub Secrets." >&2
+            echo "Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD in GitHub Secrets," >&2
+            echo "or commit app/signing/apexscan-fixed.jks + keystore.properties in your private repo." >&2
             exit 1
           fi
 
@@ -95,6 +101,7 @@ jobs:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"
         run: |
           CMD=$(if [ -x ./gradlew ]; then echo "./gradlew"; else echo "gradle"; fi)
+          $CMD testDebugUnitTest --stacktrace --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"
           $CMD assembleRelease --stacktrace --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"
           $CMD assembleDebug --stacktrace --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"
 
