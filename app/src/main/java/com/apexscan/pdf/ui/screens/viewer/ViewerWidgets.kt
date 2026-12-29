@@ -55,23 +55,40 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.apexscan.pdf.R
 import com.apexscan.pdf.data.DocumentNoteStore
+import com.apexscan.pdf.ui.components.ApexIcon
+import com.apexscan.pdf.ui.components.ApexIconId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @Composable
 fun BarIcon(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
-    IconButton(onClick = onClick) { Icon(icon, contentDescription = label, tint = tint) }
+    BarIcon(icon = icon, label = label, tint = tint, apexIcon = null, onClick = onClick)
+}
+
+@Composable
+fun BarIcon(icon: ImageVector, label: String, tint: Color, apexIcon: ApexIconId?, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        if (apexIcon != null) {
+            ApexIcon(id = apexIcon, contentDescription = label, modifier = Modifier.size(22.dp), tile = false, tint = tint, animate = false)
+        } else {
+            Icon(icon, contentDescription = label, tint = tint)
+        }
+    }
 }
 
 /** Nút thanh dưới: biểu tượng trên, chữ dưới. */
 @Composable
-fun BottomItem(icon: ImageVector, label: String, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun BottomItem(icon: ImageVector, label: String, color: Color, modifier: Modifier = Modifier, apexIcon: ApexIconId? = null, onClick: () -> Unit) {
     Column(
         modifier.clickable(onClick = onClick).padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, contentDescription = label, tint = color, modifier = Modifier.size(24.dp))
+        if (apexIcon != null) {
+            ApexIcon(id = apexIcon, contentDescription = label, modifier = Modifier.size(24.dp), tile = false, tint = color, animate = false)
+        } else {
+            Icon(icon, contentDescription = label, tint = color, modifier = Modifier.size(24.dp))
+        }
         Text(label, color = color, fontSize = 11.sp, lineHeight = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp))
     }
 }

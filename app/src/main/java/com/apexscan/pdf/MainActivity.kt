@@ -1,5 +1,7 @@
 package com.apexscan.pdf
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -25,14 +27,28 @@ class MainActivity : AppCompatActivity() {
         private var hasPlayedColdSplash: Boolean = false
     }
 
+    private var pendingExternalPdfUri by mutableStateOf<Uri?>(null)
+
+    private fun extractPdfUri(intent: Intent?): Uri? {
+        if (intent?.action != Intent.ACTION_VIEW) return null
+        val uri = intent.data ?: return null
+        val mime = intent.type ?: runCatching { contentResolver.getType(uri) }.getOrNull()
+        val isPdf = mime.equals("application/pdf", ignoreCase = true) ||
+            uri.lastPathSegment?.endsWith(".pdf", ignoreCase = true) == true
+        return if (isPdf) uri else null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val settingsStore = AppSettingsStore(applicationContext)
         LauncherIconSwitcher.ensureLauncherVisible(applicationContext)
+        pendingExternalPdfUri = extractPdfUri(intent)
 
-        val shouldPlayColdSplash = !hasPlayedColdSplash && savedInstanceState == null
+        val shouldPlayColdSplash = !hasPlayedColdSplash && savedInstanceState == null && pendingExternalPdfUri == null
         if (shouldPlayColdSplash) {
+            hasPlayedColdSplash = true
+        } else if (!hasPlayedColdSplash) {
             hasPlayedColdSplash = true
         }
 
@@ -53,6 +69,8 @@ class MainActivity : AppCompatActivity() {
                         homeEntranceActive = shouldPlayColdSplash,
                         homeEntranceStarted = homeEntranceStarted,
                         onHeroLogoBoundsChanged = { bounds -> heroLogoBounds = bounds },
+                        externalPdfUri = pendingExternalPdfUri,
+                        onConsumeExternalPdf = { pendingExternalPdfUri = null },
                         onUpdateSettings = { updated ->
                             appSettings = updated
                             settingsStore.save(updated)
@@ -69,6 +87,14 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractPdfUri(intent)?.let { uri ->
+            pendingExternalPdfUri = uri
         }
     }
 }

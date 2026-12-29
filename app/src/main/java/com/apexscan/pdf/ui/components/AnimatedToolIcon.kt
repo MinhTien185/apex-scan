@@ -49,6 +49,6 @@ fun AnimatedToolIcon(
         modifier = modifier,
         tile = true,
         tint = tint,
-        animate = true
+        animate = pressed
     )
 }

@@ -11,17 +11,21 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.apexscan.pdf.R
 import com.apexscan.pdf.ui.TaskUiState
 import com.apexscan.pdf.ui.components.DesignSystemTokens
 import com.apexscan.pdf.ui.theme.liquidGlassFill
 
 /**
- * Observes immutable TaskUiState from ApexScanViewModel to display active background progress.
+ * Observes immutable TaskUiState from ApexScanViewModel to display active background progress
+ * and dismissible task errors in a single centralized banner.
  */
 @Composable
 fun TaskStatusBanner(
@@ -29,13 +33,18 @@ fun TaskStatusBanner(
     isDark: Boolean,
     accent: Color,
     borderColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDismissError: () -> Unit = {}
 ) {
-    if (!taskState.isBusy) return
+    val err = taskState.error
+    if (!taskState.isBusy && err == null) return
     Surface(
         shape = RoundedCornerShape(DesignSystemTokens.RadiusMd),
-        color = liquidGlassFill(isDark),
-        border = BorderStroke(DesignSystemTokens.CardBorderWidth, borderColor),
+        color = if (err != null) MaterialTheme.colorScheme.errorContainer else liquidGlassFill(isDark),
+        border = BorderStroke(
+            DesignSystemTokens.CardBorderWidth,
+            if (err != null) MaterialTheme.colorScheme.error.copy(alpha = 0.45f) else borderColor
+        ),
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
@@ -43,11 +52,24 @@ fun TaskStatusBanner(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(DesignSystemTokens.SpaceSm)
         ) {
-            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = accent)
-            Text(
-                text = taskState.activeLabel.ifBlank { "…" },
-                style = MaterialTheme.typography.labelMedium
-            )
+            if (taskState.isBusy) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = accent)
+                Text(
+                    text = taskState.activeLabel.ifBlank { stringResource(R.string.app_name) + "…" },
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.weight(1f)
+                )
+            } else if (err != null) {
+                Text(
+                    text = err.message,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onDismissError) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
         }
     }
 }

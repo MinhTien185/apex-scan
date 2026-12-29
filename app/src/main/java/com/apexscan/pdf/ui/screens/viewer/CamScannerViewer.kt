@@ -69,6 +69,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.apexscan.pdf.R
 import com.apexscan.pdf.data.PdfToolType
+import com.apexscan.pdf.ui.components.ApexIcon
+import com.apexscan.pdf.ui.components.ApexIconId
 import kotlinx.coroutines.launch
 
 private val CamBar = Color(0xFF2B2B2D)
@@ -111,7 +113,7 @@ fun CamScannerViewer(session: ViewerSession) {
                 Row(Modifier.statusBarsPadding().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                     BarIcon(Icons.AutoMirrored.Rounded.ArrowBack, "", CamText, session.back)
                     Text(session.document.title, color = CamText, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
-                    BarIcon(Icons.Rounded.Search, stringResource(R.string.viewer_search_hint), CamText) { grid = false; search.visible = true }
+                    BarIcon(Icons.Rounded.Search, stringResource(R.string.viewer_search_hint), CamText, apexIcon = ApexIconId.SEARCH) { grid = false; search.visible = true }
                     BarIcon(if (grid) Icons.Rounded.ViewAgenda else Icons.Rounded.GridView, stringResource(R.string.viewer_pages), CamText) { grid = !grid }
                 }
             }
@@ -174,10 +176,10 @@ fun CamScannerViewer(session: ViewerSession) {
 
         Surface(color = CamBar, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.navigationBarsPadding(), verticalAlignment = Alignment.Top) {
-                BottomItem(Icons.Rounded.BrandingWatermark, stringResource(R.string.tool_logo_short), CamText, Modifier.weight(1f)) { session.tool(PdfToolType.ADD_LOGO_WATERMARK) }
-                BottomItem(Icons.Rounded.PictureAsPdf, stringResource(R.string.viewer_edit_pdf), CamText, Modifier.weight(1f)) { session.tool(PdfToolType.SIGN_PDF) }
-                BottomItem(Icons.Rounded.Share, stringResource(R.string.action_share), CamText, Modifier.weight(1f), session.share)
-                BottomItem(Icons.Rounded.Description, stringResource(R.string.tool_to_word), CamText, Modifier.weight(1f)) { session.tool(PdfToolType.EXPORT_WORD) }
+                BottomItem(Icons.Rounded.BrandingWatermark, stringResource(R.string.tool_logo_short), CamText, Modifier.weight(1f), apexIcon = ApexIconId.LOGO) { session.tool(PdfToolType.ADD_LOGO_WATERMARK) }
+                BottomItem(Icons.Rounded.PictureAsPdf, stringResource(R.string.viewer_edit_pdf), CamText, Modifier.weight(1f), apexIcon = ApexIconId.EDIT) { session.tool(PdfToolType.SIGN_PDF) }
+                BottomItem(Icons.Rounded.Share, stringResource(R.string.action_share), CamText, Modifier.weight(1f), apexIcon = ApexIconId.SHARE, onClick = session.share)
+                BottomItem(Icons.Rounded.Description, stringResource(R.string.tool_to_word), CamText, Modifier.weight(1f), apexIcon = ApexIconId.WORD) { session.tool(PdfToolType.EXPORT_WORD) }
                 BottomItem(Icons.Rounded.MoreVert, stringResource(R.string.viewer_more), CamText, Modifier.weight(1f)) { more = true }
             }
         }
@@ -206,7 +208,12 @@ fun CamScannerViewer(session: ViewerSession) {
                         Modifier.fillMaxWidth().clickable { more = false; action() }.padding(horizontal = 20.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(icon, null, tint = CamText, modifier = Modifier.size(22.dp))
+                        val rowApex = viewerLabelToApexIcon(label)
+                        if (rowApex != null) {
+                            ApexIcon(id = rowApex, contentDescription = null, modifier = Modifier.size(28.dp), tile = true, tint = Color.White, animate = false)
+                        } else {
+                            Icon(icon, null, tint = CamText, modifier = Modifier.size(22.dp))
+                        }
                         Spacer(Modifier.width(16.dp))
                         Text(stringResource(label), color = CamText, fontSize = 15.sp)
                     }

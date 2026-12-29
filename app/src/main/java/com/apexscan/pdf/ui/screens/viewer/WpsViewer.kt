@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.apexscan.pdf.R
 import com.apexscan.pdf.data.PdfToolType
+import com.apexscan.pdf.ui.components.ApexIconId
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.foundation.border
@@ -63,8 +64,8 @@ fun WpsViewer(session: ViewerSession) {
                 Row(Modifier.height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                     BarIcon(Icons.AutoMirrored.Rounded.ArrowBack, "", WpsText, session.back)
                     Spacer(Modifier.weight(1f))
-                    BarIcon(Icons.Rounded.Search, stringResource(R.string.viewer_search_hint), WpsText) { reading = false; search.visible = true }
-                    BarIcon(Icons.Rounded.Share, stringResource(R.string.action_share), WpsText, session.share)
+                    BarIcon(Icons.Rounded.Search, stringResource(R.string.viewer_search_hint), WpsText, apexIcon = ApexIconId.SEARCH) { reading = false; search.visible = true }
+                    BarIcon(Icons.Rounded.Share, stringResource(R.string.action_share), WpsText, apexIcon = ApexIconId.SHARE, onClick = session.share)
                 }
                 Row(Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFF2F2F2)).padding(3.dp)) {
                     listOf(false to R.string.viewer_mode_pdf, true to R.string.viewer_mode_read).forEach { (mode, label) ->
@@ -107,9 +108,9 @@ fun WpsViewer(session: ViewerSession) {
 
         Surface(color = Color.White, shadowElevation = 4.dp) {
             Row(Modifier.fillMaxWidth().navigationBarsPadding(), verticalAlignment = Alignment.Top) {
-                BottomItem(Icons.AutoMirrored.Rounded.FormatListBulleted, stringResource(R.string.viewer_pages), WpsText, Modifier.weight(1f)) { pages = true }
+                BottomItem(Icons.AutoMirrored.Rounded.FormatListBulleted, stringResource(R.string.viewer_pages), WpsText, Modifier.weight(1f), apexIcon = ApexIconId.GRID) { pages = true }
                 BottomItem(Icons.Rounded.EditNote, stringResource(R.string.viewer_comment), WpsText, Modifier.weight(1f)) { note = true }
-                BottomItem(Icons.Rounded.Draw, stringResource(R.string.tool_sign_pdf), WpsText, Modifier.weight(1f)) { session.tool(PdfToolType.SIGN_PDF) }
+                BottomItem(Icons.Rounded.Draw, stringResource(R.string.tool_sign_pdf), WpsText, Modifier.weight(1f), apexIcon = ApexIconId.SIGN) { session.tool(PdfToolType.SIGN_PDF) }
                 BottomItem(Icons.Rounded.MoreVert, stringResource(R.string.viewer_more), WpsText, Modifier.weight(1f)) { more = true }
             }
         }

@@ -1,6 +1,12 @@
 package com.apexscan.pdf.ui
 
 import android.content.Intent
+import androidx.compose.runtime.LaunchedEffect
+import android.provider.OpenableColumns
+import android.os.ParcelFileDescriptor
+import android.graphics.pdf.PdfRenderer
+import android.content.ClipData
+import android.app.Activity
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,6 +27,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import com.apexscan.pdf.ui.tasks.TaskStatusBanner
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarResult
@@ -31,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -44,6 +54,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -71,6 +82,7 @@ import com.apexscan.pdf.ui.screens.QrGeneratorDialog
 import com.apexscan.pdf.pdf.PdfExporter
 import com.apexscan.pdf.pdf.PdfExtendedToolkit
 import com.apexscan.pdf.pdf.PdfProToolkit
+import com.apexscan.pdf.data.local.ExternalFileBridge
 import com.apexscan.pdf.data.local.LocalStoragePaths
 import com.apexscan.pdf.domain.backup.BackupUseCases
 import com.apexscan.pdf.domain.ocr.OcrUseCases
@@ -98,6 +110,8 @@ fun ApexScanApp(
     homeEntranceActive: Boolean = false,
     homeEntranceStarted: Boolean = true,
     onHeroLogoBoundsChanged: ((Rect) -> Unit)? = null,
+    externalPdfUri: Uri? = null,
+    onConsumeExternalPdf: () -> Unit = {},
     onUpdateSettings: (AppSettings) -> Unit
 ) {
     val context = LocalContext.current
@@ -112,7 +126,8 @@ fun ApexScanApp(
     var documents by remember { mutableStateOf(repository.loadDocuments()) }
     val apexViewModel: ApexScanViewModel = viewModel()
     val sessionPages = apexViewModel.sessionPages
-    var isBusy by remember { mutableStateOf(false) }
+    val taskState by apexViewModel.taskState.collectAsState()
+    val isBusy = taskState.isBusy
 
     var pendingTool by remember { mutableStateOf<PdfToolType?>(null) }
     var showQrGenerateDialog by remember { mutableStateOf(false) }
@@ -135,14 +150,20 @@ fun ApexScanApp(
         scope.launch { snackbarHostState.showSnackbar(msg) }
     }
 
+    val allowedShareDirs = remember(repository) {
+        listOf(repository.exportsDir, repository.pagesDir, LocalStoragePaths.cacheExportsDir(context))
+    }
+
     fun shareExportedFile(file: File, mimeType: String, chooserTitle: String) {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = mimeType
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (!file.exists() || file.length() <= 0L) {
+            showMsg(context.getString(R.string.tool_error, file.name))
+            return
         }
-        context.startActivity(Intent.createChooser(intent, chooserTitle))
+        runCatching {
+            ExternalFileBridge.launchShareIntent(context, file, allowedShareDirs, mimeType, chooserTitle)
+        }.onFailure { err ->
+            showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: err.javaClass.simpleName))
+        }
     }
 
     fun copyUriToTempFile(uri: Uri): File? = runCatching {
@@ -155,26 +176,53 @@ fun ApexScanApp(
 
     fun openExternalPdf(doc: ScanDocument) {
         val file = File(doc.pdfPath)
-        if (!file.exists()) return
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/pdf")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (!file.exists() || file.length() <= 0L) {
+            showMsg(context.getString(R.string.tool_error, doc.title))
+            return
         }
-        runCatching { context.startActivity(intent) }
+        runCatching {
+            ExternalFileBridge.launchOpenPdfIntent(context, file, allowedShareDirs, doc.title)
+        }.onFailure { err ->
+            showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: err.javaClass.simpleName))
+        }
     }
 
     fun sharePdf(doc: ScanDocument) {
         val file = File(doc.pdfPath)
-        if (!file.exists()) return
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "application/pdf"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, doc.title)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (!file.exists() || file.length() <= 0L) {
+            showMsg(context.getString(R.string.tool_error, doc.title))
+            return
         }
-        context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_pdf)))
+        runCatching {
+            ExternalFileBridge.launchShareIntent(
+                context = context,
+                file = file,
+                allowedDirs = allowedShareDirs,
+                mimeType = "application/pdf",
+                chooserTitle = context.getString(R.string.share_pdf),
+                subject = doc.title
+            )
+        }.onFailure { err ->
+            showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: err.javaClass.simpleName))
+        }
+    }
+
+    LaunchedEffect(externalPdfUri) {
+        val uri = externalPdfUri ?: return@LaunchedEffect
+        onConsumeExternalPdf()
+        apexViewModel.startTask()
+        runCatching {
+            withContext(Dispatchers.IO) {
+                ExternalFileBridge.importExternalPdf(context, uri, repository.exportsDir)
+            }
+        }.onSuccess { doc ->
+            documents = repository.saveDocument(doc)
+            apexViewModel.finishTask()
+            currentScreen = AppScreen.PdfPreview(doc)
+        }.onFailure { err ->
+            apexViewModel.finishTask()
+            showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: err.javaClass.simpleName))
+        }
     }
 
     val galleryPicker = rememberLauncherForActivityResult(
@@ -199,7 +247,7 @@ fun ApexScanApp(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 2)
     ) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        isBusy = true
+        apexViewModel.startTask()
         scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
@@ -207,10 +255,10 @@ fun ApexScanApp(
                 }
             }.onSuccess { doc ->
                 documents = repository.saveDocument(doc)
-                isBusy = false
+                apexViewModel.finishTask()
                 showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
             }.onFailure { err ->
-                isBusy = false
+                apexViewModel.finishTask()
                 showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
             }
         }
@@ -220,27 +268,27 @@ fun ApexScanApp(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        isBusy = true
+        apexViewModel.startTask()
         scope.launch {
             if (pendingTool == PdfToolType.SCAN_QR) {
                 runCatching {
                     withContext(Dispatchers.IO) { AdvancedToolsEngine.scanBarcodesFromImageUri(context, uri) }
                 }.onSuccess { values ->
-                    isBusy = false
+                    apexViewModel.finishTask()
                     if (values.isEmpty()) showMsg(context.getString(R.string.qr_empty))
                     else {
                         textResultDialogTitle = context.getString(R.string.tool_qr)
                         textResultDialogBody = values.joinToString("\n\n")
                     }
                 }.onFailure { err ->
-                    isBusy = false
+                    apexViewModel.finishTask()
                     showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
                 }
             } else {
                 runCatching {
                     withContext(Dispatchers.IO) { AdvancedToolsEngine.extractTextFromImageUri(context, uri) }
                 }.onSuccess { txt ->
-                    isBusy = false
+                    apexViewModel.finishTask()
                     textResultDialogTitle = context.getString(R.string.tool_ocr)
                     textResultDialogBody = if (txt.isBlank()) {
                         context.getString(R.string.ocr_empty)
@@ -250,7 +298,7 @@ fun ApexScanApp(
                         txt + entities.formatSummary(isVi)
                     }
                 }.onFailure { err ->
-                    isBusy = false
+                    apexViewModel.finishTask()
                     showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
                 }
             }
@@ -261,15 +309,15 @@ fun ApexScanApp(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        isBusy = true
+        apexViewModel.startTask()
         scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) { PdfExtendedToolkit.restorePhotoToGallery(context, uri) }
             }.onSuccess { name ->
-                isBusy = false
+                apexViewModel.finishTask()
                 showMsg(context.getString(R.string.saved_to_gallery, name))
             }.onFailure { err ->
-                isBusy = false
+                apexViewModel.finishTask()
                 showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: "Error"))
             }
         }
@@ -298,35 +346,35 @@ fun ApexScanApp(
             PdfToolType.LOCK_PDF -> showLockDialog = true
             PdfToolType.ADD_LOGO_WATERMARK -> logoImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             PdfToolType.PDF_TO_IMAGES -> {
-                isBusy = true
+                apexViewModel.startTask()
                 scope.launch {
                     runCatching { withContext(Dispatchers.IO) { PdfExtendedToolkit.pdfToImages(context, uri) } }
-                        .onSuccess { c -> isBusy = false; showMsg(context.getString(R.string.saved_images_count, c)) }
-                        .onFailure { e -> isBusy = false; showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
+                        .onSuccess { c -> apexViewModel.finishTask(); showMsg(context.getString(R.string.saved_images_count, c)) }
+                        .onFailure { e -> apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
                 }
             }
             PdfToolType.PDF_TO_LONG_IMAGE -> {
-                isBusy = true
+                apexViewModel.startTask()
                 scope.launch {
                     runCatching { withContext(Dispatchers.IO) { PdfExtendedToolkit.pdfToLongImage(context, uri) } }
-                        .onSuccess { n -> isBusy = false; showMsg(context.getString(R.string.saved_to_gallery, n)) }
-                        .onFailure { e -> isBusy = false; showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
+                        .onSuccess { n -> apexViewModel.finishTask(); showMsg(context.getString(R.string.saved_to_gallery, n)) }
+                        .onFailure { e -> apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
                 }
             }
             PdfToolType.REMOVE_STAMP -> {
-                isBusy = true
+                apexViewModel.startTask()
                 scope.launch {
                     runCatching { withContext(Dispatchers.IO) { PdfExtendedToolkit.removeStampsAndWatermarks(context, uri, repository.exportsDir) } }
-                        .onSuccess { doc -> documents = repository.saveDocument(doc); isBusy = false; showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
-                        .onFailure { e -> isBusy = false; showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
+                        .onSuccess { doc -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
+                        .onFailure { e -> apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
                 }
             }
             PdfToolType.TIMESTAMP -> {
-                isBusy = true
+                apexViewModel.startTask()
                 scope.launch {
                     runCatching { withContext(Dispatchers.IO) { PdfExtendedToolkit.addTimestampToPdf(context, uri, repository.exportsDir) } }
-                        .onSuccess { doc -> documents = repository.saveDocument(doc); isBusy = false; showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
-                        .onFailure { e -> isBusy = false; showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
+                        .onSuccess { doc -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
+                        .onFailure { e -> apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
                 }
             }
             PdfToolType.SIGN_PDF -> {
@@ -336,7 +384,7 @@ fun ApexScanApp(
                 currentScreen = AppScreen.PdfOrganizer(uri.toString())
             }
             PdfToolType.SPLIT_BOOK -> {
-                isBusy = true
+                apexViewModel.startTask()
                 scope.launch {
                     runCatching {
                         withContext(Dispatchers.IO) {
@@ -353,14 +401,14 @@ fun ApexScanApp(
                         }
                     }.onSuccess { doc ->
                         documents = repository.saveDocument(doc)
-                        isBusy = false
+                        apexViewModel.finishTask()
                         showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
-                    }.onFailure { e -> isBusy = false; showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
+                    }.onFailure { e -> apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
                 }
             }
             PdfToolType.PRINT_PDF -> PdfExtendedToolkit.printPdf(context, uri)
             PdfToolType.EXPORT_WORD -> {
-                isBusy = true
+                apexViewModel.startTask()
                 scope.launch {
                     runCatching {
                         withContext(Dispatchers.IO) {
@@ -368,14 +416,14 @@ fun ApexScanApp(
                             AdvancedToolsEngine.exportTextToDocx(txt, repository.exportsDir)
                         }
                     }.onSuccess { docx ->
-                        isBusy = false
+                        apexViewModel.finishTask()
                         showMsg(context.getString(R.string.exported_file_ready, docx.name))
                         shareExportedFile(docx, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", context.getString(R.string.tool_to_word))
-                    }.onFailure { e -> isBusy = false; showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
+                    }.onFailure { e -> apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
                 }
             }
             PdfToolType.EXPORT_EXCEL -> {
-                isBusy = true
+                apexViewModel.startTask()
                 scope.launch {
                     runCatching {
                         withContext(Dispatchers.IO) {
@@ -383,14 +431,14 @@ fun ApexScanApp(
                             AdvancedToolsEngine.exportRowsToXlsx(rows, repository.exportsDir)
                         }
                     }.onSuccess { xlsx ->
-                        isBusy = false
+                        apexViewModel.finishTask()
                         showMsg(context.getString(R.string.exported_file_ready, xlsx.name))
                         shareExportedFile(
                             xlsx,
                             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                             context.getString(R.string.tool_to_excel)
                         )
-                    }.onFailure { e -> isBusy = false; showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
+                    }.onFailure { e -> apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
                 }
             }
             else -> Unit
@@ -404,11 +452,11 @@ fun ApexScanApp(
             if (uris.isNotEmpty()) showMsg(context.getString(R.string.tool_need_two_pdfs))
             return@rememberLauncherForActivityResult
         }
-        isBusy = true
+        apexViewModel.startTask()
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { PdfToolkit.mergePdfs(context, uris, "Merged_${System.currentTimeMillis() % 100000}", repository.exportsDir) } }
-                .onSuccess { doc -> documents = repository.saveDocument(doc); isBusy = false; showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
-                .onFailure { e -> isBusy = false; showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
+                .onSuccess { doc -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
+                .onFailure { e -> apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
         }
     }
 
@@ -434,7 +482,7 @@ fun ApexScanApp(
 
     fun exportLibraryBackup(asCsv: Boolean) {
         scope.launch {
-            isBusy = true
+            apexViewModel.startTask()
             apexViewModel.startTask(context.getString(if (asCsv) R.string.eco_export_csv else R.string.eco_export_markdown))
             runCatching {
                 withContext(Dispatchers.IO) {
@@ -446,11 +494,11 @@ fun ApexScanApp(
                     outFile
                 }
             }.onSuccess { file ->
-                isBusy = false
+                apexViewModel.finishTask()
                 apexViewModel.finishTask()
                 shareExportedFile(file, if (asCsv) "text/csv" else "text/markdown", context.getString(R.string.eco_backup_ready))
             }.onFailure { e ->
-                isBusy = false
+                apexViewModel.finishTask()
                 apexViewModel.failTask(e)
                 showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error"))
             }
@@ -492,6 +540,17 @@ fun ApexScanApp(
 
     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            TaskStatusBanner(
+                taskState = taskState,
+                isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f,
+                accent = MaterialTheme.colorScheme.primary,
+                borderColor = MaterialTheme.colorScheme.outlineVariant,
+                onDismissError = { apexViewModel.clearError() },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .zIndex(10f)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            )
             BackHandler(enabled = currentScreen != AppScreen.Home) {
                 currentScreen = when (currentScreen) {
                     is AppScreen.Transform -> AppScreen.Review
@@ -607,7 +666,7 @@ fun ApexScanApp(
                     onCancel = { currentScreen = AppScreen.Home },
                     onExport = { plan ->
                         scope.launch {
-                            isBusy = true
+                            apexViewModel.startTask()
                             apexViewModel.startTask(context.getString(R.string.pro_organizer_title))
                             val title = "Organized_${System.currentTimeMillis() % 100000}"
                             runCatching {
@@ -622,12 +681,12 @@ fun ApexScanApp(
                                 }
                             }.onSuccess { doc ->
                                 documents = repository.saveDocument(doc)
-                                isBusy = false
+                                apexViewModel.finishTask()
                                 apexViewModel.finishTask()
                                 currentScreen = AppScreen.Home
                                 showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
                             }.onFailure { e ->
-                                isBusy = false
+                                apexViewModel.finishTask()
                                 apexViewModel.failTask(e)
                                 showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error"))
                             }
@@ -653,7 +712,7 @@ fun ApexScanApp(
                         currentScreen = AppScreen.Home
                     },
                     onApply = { overlays, prefix ->
-                        isBusy = true
+                        apexViewModel.startTask()
                         val targetUri = Uri.parse(screen.pdfUriString)
                         currentScreen = AppScreen.Home
                         pendingSignatureBmp = null
@@ -672,10 +731,10 @@ fun ApexScanApp(
                                 }
                             }.onSuccess { doc ->
                                 documents = repository.saveDocument(doc)
-                                isBusy = false
+                                apexViewModel.finishTask()
                                 showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
                             }.onFailure { e ->
-                                isBusy = false
+                                apexViewModel.finishTask()
                                 showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error"))
                             }
                         }
@@ -733,7 +792,7 @@ fun ApexScanApp(
                     },
                     onExportPdf = { docTitle ->
                         if (sessionPages.isEmpty()) return@ReviewExportScreen
-                        isBusy = true
+                        apexViewModel.startTask()
                         scope.launch {
                             runCatching {
                                 withContext(Dispatchers.IO) {
@@ -751,11 +810,11 @@ fun ApexScanApp(
                             }.onSuccess { doc ->
                                 documents = repository.saveDocument(doc)
                                 sessionPages.clear()
-                                isBusy = false
+                                apexViewModel.finishTask()
                                 currentScreen = AppScreen.PdfPreview(doc)
                                 showMsg(context.getString(R.string.export_success, doc.sha256.take(12)))
                             }.onFailure { err ->
-                                isBusy = false
+                                apexViewModel.finishTask()
                                 showMsg(context.getString(R.string.export_error, err.localizedMessage ?: "Error"))
                             }
                         }
@@ -799,7 +858,7 @@ fun ApexScanApp(
                     val pdfU = activeToolUri ?: return@TextButton
                     val logoU = activeLogoUri ?: return@TextButton
                     showLogoOptionsDialog = false
-                    isBusy = true
+                    apexViewModel.startTask()
                     scope.launch {
                         runCatching {
                             withContext(Dispatchers.IO) {
@@ -815,10 +874,10 @@ fun ApexScanApp(
                             }
                         }.onSuccess { doc ->
                             documents = repository.saveDocument(doc)
-                            isBusy = false
+                            apexViewModel.finishTask()
                             showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
                         }.onFailure { e ->
-                            isBusy = false
+                            apexViewModel.finishTask()
                             showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error"))
                         }
                     }
@@ -844,11 +903,11 @@ fun ApexScanApp(
                 TextButton(onClick = {
                     val uri = activeToolUri ?: return@TextButton
                     showSplitDialog = false
-                    isBusy = true
+                    apexViewModel.startTask()
                     scope.launch {
                         runCatching { withContext(Dispatchers.IO) { PdfToolkit.splitPdf(context, uri, rangeText, "Split_${System.currentTimeMillis() % 100000}", repository.exportsDir) } }
-                            .onSuccess { doc -> documents = repository.saveDocument(doc); isBusy = false; showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
-                            .onFailure { isBusy = false; showMsg(context.getString(R.string.tool_invalid_range)) }
+                            .onSuccess { doc -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
+                            .onFailure { apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_invalid_range)) }
                     }
                 }) { Text(stringResource(R.string.apply)) }
             },
@@ -880,11 +939,11 @@ fun ApexScanApp(
                 TextButton(onClick = {
                     val uri = activeToolUri ?: return@TextButton
                     showCompressDialog = false
-                    isBusy = true
+                    apexViewModel.startTask()
                     scope.launch {
                         runCatching { withContext(Dispatchers.IO) { PdfToolkit.compressPdf(context, uri, selectedPreset, "Compressed_${System.currentTimeMillis() % 100000}", repository.exportsDir) } }
-                            .onSuccess { (doc, orig) -> documents = repository.saveDocument(doc); isBusy = false; showMsg(context.getString(R.string.tool_success_compress, PdfToolkit.formatFileSize(orig), PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
-                            .onFailure { e -> isBusy = false; showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
+                            .onSuccess { (doc, orig) -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_success_compress, PdfToolkit.formatFileSize(orig), PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
+                            .onFailure { e -> apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
                     }
                 }) { Text(stringResource(R.string.apply)) }
             },
@@ -903,11 +962,11 @@ fun ApexScanApp(
                 TextButton(onClick = {
                     val uri = activeToolUri ?: return@TextButton
                     showWatermarkDialog = false
-                    isBusy = true
+                    apexViewModel.startTask()
                     scope.launch {
                         runCatching { withContext(Dispatchers.IO) { PdfToolkit.watermarkPdf(context, uri, stampText, "Watermarked_${System.currentTimeMillis() % 100000}", repository.exportsDir) } }
-                            .onSuccess { doc -> documents = repository.saveDocument(doc); isBusy = false; showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
-                            .onFailure { e -> isBusy = false; showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
+                            .onSuccess { doc -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
+                            .onFailure { e -> apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
                     }
                 }) { Text(stringResource(R.string.apply)) }
             },
@@ -925,11 +984,11 @@ fun ApexScanApp(
                 TextButton(enabled = passwordText.isNotBlank(), onClick = {
                     val uri = activeToolUri ?: return@TextButton
                     showLockDialog = false
-                    isBusy = true
+                    apexViewModel.startTask()
                     scope.launch {
                         runCatching { withContext(Dispatchers.IO) { AdvancedToolsEngine.lockPdfWithPassword(context, uri, passwordText, repository.exportsDir) } }
-                            .onSuccess { doc -> documents = repository.saveDocument(doc); isBusy = false; showMsg(context.getString(R.string.lock_success, doc.title)) }
-                            .onFailure { e -> isBusy = false; showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
+                            .onSuccess { doc -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.lock_success, doc.title)) }
+                            .onFailure { e -> apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error")) }
                     }
                 }) { Text(stringResource(R.string.apply)) }
             },

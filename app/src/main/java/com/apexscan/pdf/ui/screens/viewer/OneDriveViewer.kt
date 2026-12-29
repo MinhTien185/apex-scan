@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.apexscan.pdf.R
 import com.apexscan.pdf.data.PdfToolType
+import com.apexscan.pdf.ui.components.ApexIconId
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.foundation.border
@@ -81,8 +82,8 @@ fun OneDriveViewer(session: ViewerSession) {
                 Row(Modifier.statusBarsPadding().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                     BarIcon(Icons.AutoMirrored.Rounded.ArrowBack, "", OneText, session.back)
                     Text(session.document.title, color = OneText, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    BarIcon(Icons.Rounded.GridView, stringResource(R.string.viewer_pages), OneText) { pages = true }
-                    BarIcon(Icons.Rounded.Search, stringResource(R.string.viewer_search_hint), OneText) { search.visible = true }
+                    BarIcon(Icons.Rounded.GridView, stringResource(R.string.viewer_pages), OneText, apexIcon = ApexIconId.GRID) { pages = true }
+                    BarIcon(Icons.Rounded.Search, stringResource(R.string.viewer_search_hint), OneText, apexIcon = ApexIconId.SEARCH) { search.visible = true }
                     BarIcon(Icons.Rounded.MoreHoriz, stringResource(R.string.viewer_more), OneText) { menu = true }
                 }
             }

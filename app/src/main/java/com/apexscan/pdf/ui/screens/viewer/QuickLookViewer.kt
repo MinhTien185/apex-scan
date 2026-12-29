@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.apexscan.pdf.R
 import com.apexscan.pdf.data.PdfToolType
+import com.apexscan.pdf.ui.components.ApexIconId
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.foundation.border
@@ -62,8 +63,8 @@ fun QuickLookViewer(session: ViewerSession) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
                 BarIcon(Icons.AutoMirrored.Rounded.ArrowBack, "", IosBlue, session.back)
                 Text(session.document.title, color = text, fontSize = 16.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, modifier = Modifier.weight(1f))
-                BarIcon(Icons.Rounded.Search, stringResource(R.string.viewer_search_hint), IosBlue) { search.visible = true }
-                BarIcon(Icons.Rounded.IosShare, stringResource(R.string.action_share), IosBlue, session.share)
+                BarIcon(Icons.Rounded.Search, stringResource(R.string.viewer_search_hint), IosBlue, apexIcon = ApexIconId.SEARCH) { search.visible = true }
+                BarIcon(Icons.Rounded.IosShare, stringResource(R.string.action_share), IosBlue, apexIcon = ApexIconId.SHARE, onClick = session.share)
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -88,10 +89,10 @@ fun QuickLookViewer(session: ViewerSession) {
                     }
                 }
                 Row(verticalAlignment = Alignment.Top) {
-                    BottomItem(Icons.Rounded.Draw, stringResource(R.string.tool_sign_short), IosBlue, Modifier.weight(1f)) { session.tool(PdfToolType.SIGN_PDF) }
+                    BottomItem(Icons.Rounded.Draw, stringResource(R.string.tool_sign_short), IosBlue, Modifier.weight(1f), apexIcon = ApexIconId.SIGN) { session.tool(PdfToolType.SIGN_PDF) }
                     BottomItem(Icons.Rounded.EditNote, stringResource(R.string.viewer_comment), IosBlue, Modifier.weight(1f)) { note = true }
-                    BottomItem(Icons.Rounded.Compress, stringResource(R.string.tool_compress), IosBlue, Modifier.weight(1f)) { session.tool(PdfToolType.COMPRESS) }
-                    BottomItem(Icons.Rounded.Print, stringResource(R.string.tool_print), IosBlue, Modifier.weight(1f)) { session.tool(PdfToolType.PRINT_PDF) }
+                    BottomItem(Icons.Rounded.Compress, stringResource(R.string.tool_compress), IosBlue, Modifier.weight(1f), apexIcon = ApexIconId.COMPRESS) { session.tool(PdfToolType.COMPRESS) }
+                    BottomItem(Icons.Rounded.Print, stringResource(R.string.tool_print), IosBlue, Modifier.weight(1f), apexIcon = ApexIconId.PRINT) { session.tool(PdfToolType.PRINT_PDF) }
                 }
             }
         }

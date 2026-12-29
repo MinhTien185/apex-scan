@@ -1,5 +1,7 @@
 package com.apexscan.pdf.data
 
+import com.apexscan.pdf.data.preferences.PreferencesContract
+
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -155,7 +157,7 @@ data class AppSettings(
 )
 
 class AppSettingsStore(context: Context) {
-    private val prefs = context.getSharedPreferences("apexscan_settings_v2", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(PreferencesContract.SETTINGS_PREF_FILE, Context.MODE_PRIVATE)
 
     fun load(): AppSettings {
         val theme = runCatching { ThemeMode.valueOf(prefs.getString("theme_mode", ThemeMode.SYSTEM.name)!!) }.getOrDefault(ThemeMode.SYSTEM)

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.apexscan.pdf.R
 import com.apexscan.pdf.data.PdfToolType
+import com.apexscan.pdf.ui.components.ApexIconId
 
 private val WordText = Color(0xFF444444)
 private val WordStage = Color(0xFFEDEDED)
@@ -59,11 +60,11 @@ fun WordViewer(session: ViewerSession) {
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     BarIcon(Icons.Rounded.Close, stringResource(R.string.action_cancel), WordText, session.back)
-                    BarIcon(Icons.Rounded.EditNote, stringResource(R.string.tool_sign_pdf), WordText) { session.tool(PdfToolType.SIGN_PDF) }
-                    BarIcon(Icons.Rounded.SaveAlt, stringResource(R.string.viewer_download), WordText, session.download)
-                    BarIcon(Icons.Rounded.Search, stringResource(R.string.viewer_search_hint), WordText) { search.visible = true }
+                    BarIcon(Icons.Rounded.EditNote, stringResource(R.string.tool_sign_pdf), WordText, apexIcon = ApexIconId.SIGN) { session.tool(PdfToolType.SIGN_PDF) }
+                    BarIcon(Icons.Rounded.SaveAlt, stringResource(R.string.viewer_download), WordText, apexIcon = ApexIconId.DOWNLOAD, onClick = session.download)
+                    BarIcon(Icons.Rounded.Search, stringResource(R.string.viewer_search_hint), WordText, apexIcon = ApexIconId.SEARCH) { search.visible = true }
                     BarIcon(Icons.Rounded.OpenInFull, stringResource(R.string.viewer_fullscreen), WordText) { full = true }
-                    BarIcon(Icons.Rounded.Share, stringResource(R.string.action_share), WordText, session.share)
+                    BarIcon(Icons.Rounded.Share, stringResource(R.string.action_share), WordText, apexIcon = ApexIconId.SHARE, onClick = session.share)
                     Box {
                         BarIcon(Icons.Rounded.MoreHoriz, stringResource(R.string.viewer_more), WordText) { menu = true }
                         DropdownMenu(menu, { menu = false }, containerColor = Color.White) {

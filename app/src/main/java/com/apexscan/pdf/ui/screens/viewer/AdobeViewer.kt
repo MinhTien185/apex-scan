@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.apexscan.pdf.R
 import com.apexscan.pdf.data.PdfToolType
+import com.apexscan.pdf.ui.components.ApexIconId
 
 private val AdobeBar = Color(0xFF1D1D1D)
 private val AdobeText = Color(0xFFE6E6E6)
@@ -65,8 +66,8 @@ fun AdobeViewer(session: ViewerSession) {
                     colors = SwitchDefaults.colors(checkedTrackColor = AdobeBlue, uncheckedTrackColor = Color(0xFF3A3A3A), uncheckedThumbColor = Color.White, uncheckedIconColor = Color.Black)
                 )
                 Spacer(Modifier.weight(1f))
-                BarIcon(Icons.Rounded.Search, stringResource(R.string.viewer_search_hint), AdobeText) { speaking = false; search.visible = true }
-                BarIcon(Icons.Rounded.Share, stringResource(R.string.action_share), AdobeText, session.share)
+                BarIcon(Icons.Rounded.Search, stringResource(R.string.viewer_search_hint), AdobeText, apexIcon = ApexIconId.SEARCH) { speaking = false; search.visible = true }
+                BarIcon(Icons.Rounded.Share, stringResource(R.string.action_share), AdobeText, apexIcon = ApexIconId.SHARE, onClick = session.share)
                 Box {
                     BarIcon(Icons.Rounded.MoreVert, stringResource(R.string.viewer_more), AdobeText) { menu = true }
                     DropdownMenu(menu, { menu = false }, containerColor = Color(0xFF2C2C2C)) {
@@ -99,11 +100,11 @@ fun AdobeViewer(session: ViewerSession) {
         }
         if (chrome) Surface(color = AdobeBar) {
             Row(Modifier.fillMaxWidth().navigationBarsPadding(), verticalAlignment = Alignment.Top) {
-                BottomItem(Icons.Rounded.Edit, stringResource(R.string.viewer_edit_pdf), AdobeText, Modifier.weight(1f)) { session.tool(PdfToolType.ADD_LOGO_WATERMARK) }
+                BottomItem(Icons.Rounded.Edit, stringResource(R.string.viewer_edit_pdf), AdobeText, Modifier.weight(1f), apexIcon = ApexIconId.EDIT) { session.tool(PdfToolType.ADD_LOGO_WATERMARK) }
                 BottomItem(Icons.Rounded.ChatBubbleOutline, stringResource(R.string.viewer_comment), AdobeText, Modifier.weight(1f)) { note = true }
-                BottomItem(Icons.Rounded.TextFields, stringResource(R.string.viewer_extract_text), AdobeText, Modifier.weight(1f)) { extract = true }
-                BottomItem(Icons.Rounded.Draw, stringResource(R.string.viewer_fill_sign), AdobeText, Modifier.weight(1f)) { session.tool(PdfToolType.SIGN_PDF) }
-                BottomItem(Icons.Rounded.GridView, stringResource(R.string.viewer_tools), AdobeText, Modifier.weight(1f)) { tools = true }
+                BottomItem(Icons.Rounded.TextFields, stringResource(R.string.viewer_extract_text), AdobeText, Modifier.weight(1f), apexIcon = ApexIconId.OCR) { extract = true }
+                BottomItem(Icons.Rounded.Draw, stringResource(R.string.viewer_fill_sign), AdobeText, Modifier.weight(1f), apexIcon = ApexIconId.SIGN) { session.tool(PdfToolType.SIGN_PDF) }
+                BottomItem(Icons.Rounded.GridView, stringResource(R.string.viewer_tools), AdobeText, Modifier.weight(1f), apexIcon = ApexIconId.GRID) { tools = true }
             }
         }
     }

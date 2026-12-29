@@ -28,8 +28,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.apexscan.pdf.R
 import com.apexscan.pdf.data.PdfToolType
+import com.apexscan.pdf.ui.components.ApexIcon
+import com.apexscan.pdf.ui.components.ApexIconId
 
-data class ViewerTool(val icon: ImageVector, val label: Int, val tint: Color, val action: () -> Unit)
+data class ViewerTool(val icon: ImageVector, val label: Int, val tint: Color, val apexIcon: ApexIconId? = viewerLabelToApexIcon(label), val action: () -> Unit)
 
 /** Bảng công cụ dạng lưới 4 cột, có thể chia tab. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -64,12 +66,24 @@ fun ToolGridSheet(
                             Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { onDismiss(); tool.action() }.padding(4.dp, 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Box(
-                                Modifier.size(if (tiled) 68.dp else 52.dp)
-                                    .clip(if (tiled) RoundedCornerShape(8.dp) else CircleShape)
-                                    .background(tool.tint.copy(alpha = if (tiled) 0.18f else 0.08f)),
-                                contentAlignment = Alignment.Center
-                            ) { Icon(tool.icon, null, tint = tool.tint, modifier = Modifier.size(28.dp)) }
+                            val resolvedApex = tool.apexIcon
+                            if (resolvedApex != null) {
+                                ApexIcon(
+                                    id = resolvedApex,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(if (tiled) 58.dp else 50.dp),
+                                    tile = true,
+                                    tint = Color.White,
+                                    animate = false
+                                )
+                            } else {
+                                Box(
+                                    Modifier.size(if (tiled) 68.dp else 52.dp)
+                                        .clip(if (tiled) RoundedCornerShape(8.dp) else CircleShape)
+                                        .background(tool.tint.copy(alpha = if (tiled) 0.18f else 0.08f)),
+                                    contentAlignment = Alignment.Center
+                                ) { Icon(tool.icon, null, tint = tool.tint, modifier = Modifier.size(28.dp)) }
+                            }
                             Text(stringResource(tool.label), color = content, fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
                         }
                     }

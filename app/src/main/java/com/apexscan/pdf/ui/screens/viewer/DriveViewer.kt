@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.apexscan.pdf.R
 import com.apexscan.pdf.data.PdfToolType
+import com.apexscan.pdf.ui.components.ApexIconId
 
 private val DriveBar = Color(0xFF1F1F1F)
 private val DriveStage = Color(0xFF141414)
@@ -141,8 +142,8 @@ fun DriveViewer(session: ViewerSession) {
                 Row(Modifier.statusBarsPadding().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                     BarIcon(Icons.AutoMirrored.Rounded.ArrowBack, "", DriveText, session.back)
                     Text(session.document.title, color = DriveText, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
-                    BarIcon(Icons.Rounded.FindInPage, stringResource(R.string.viewer_search_hint), DriveText) { search.visible = true }
-                    BarIcon(Icons.Rounded.Share, stringResource(R.string.action_share), DriveText, session.share)
+                    BarIcon(Icons.Rounded.FindInPage, stringResource(R.string.viewer_search_hint), DriveText, apexIcon = ApexIconId.SEARCH) { search.visible = true }
+                    BarIcon(Icons.Rounded.Share, stringResource(R.string.action_share), DriveText, apexIcon = ApexIconId.SHARE, onClick = session.share)
                     Box {
                         BarIcon(Icons.Rounded.MoreVert, stringResource(R.string.viewer_more), DriveText) { menu = true }
                         DropdownMenu(menu, { menu = false }, containerColor = DrivePill) {

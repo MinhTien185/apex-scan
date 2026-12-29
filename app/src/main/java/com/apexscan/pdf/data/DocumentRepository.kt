@@ -1,6 +1,7 @@
 package com.apexscan.pdf.data
 
 import android.content.Context
+import com.apexscan.pdf.data.local.ExternalFileBridge
 import androidx.core.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
@@ -75,6 +76,18 @@ class DocumentRepository(private val context: Context) {
                 }
             }.sortedByDescending { it.createdAtMillis }
         }.getOrNull()
+    }
+
+    /**
+     * Filters out stale index entries pointing to missing or empty PDF files after restore.
+     */
+    fun pruneMissingDocuments(): List<ScanDocument> {
+        val current = loadDocuments()
+        val valid = ExternalFileBridge.filterExistingDocuments(current)
+        if (valid.size != current.size) {
+            persist(valid)
+        }
+        return valid
     }
 
     fun saveDocument(doc: ScanDocument): List<ScanDocument> {
