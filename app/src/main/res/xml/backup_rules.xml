@@ -1,13 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- Strictly allowlist harmless UI preferences; exclude all documents, notes, signatures, indices and cache -->
+    <!-- Allowlist only harmless UI preferences; all files, documents, notes, signatures, and caches are excluded automatically -->
     <include domain="sharedpref" path="apexscan_settings.xml" />
-    <exclude domain="file" path="." />
-    <exclude domain="file" path="exports/" />
-    <exclude domain="file" path="pages/" />
-    <exclude domain="file" path="signatures/" />
-    <exclude domain="file" path="documents_index.json" />
-    <exclude domain="file" path="documents_index.json.bak" />
-    <exclude domain="file" path="document_notes.json" />
-    <exclude domain="cache" path="." />
 </full-backup-content>

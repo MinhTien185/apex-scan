@@ -2,24 +2,8 @@
 <data-extraction-rules>
     <cloud-backup>
         <include domain="sharedpref" path="apexscan_settings.xml" />
-        <exclude domain="file" path="." />
-        <exclude domain="file" path="exports/" />
-        <exclude domain="file" path="pages/" />
-        <exclude domain="file" path="signatures/" />
-        <exclude domain="file" path="documents_index.json" />
-        <exclude domain="file" path="documents_index.json.bak" />
-        <exclude domain="file" path="document_notes.json" />
-        <exclude domain="cache" path="." />
     </cloud-backup>
     <device-transfer>
         <include domain="sharedpref" path="apexscan_settings.xml" />
-        <exclude domain="file" path="." />
-        <exclude domain="file" path="exports/" />
-        <exclude domain="file" path="pages/" />
-        <exclude domain="file" path="signatures/" />
-        <exclude domain="file" path="documents_index.json" />
-        <exclude domain="file" path="documents_index.json.bak" />
-        <exclude domain="file" path="document_notes.json" />
-        <exclude domain="cache" path="." />
     </device-transfer>
 </data-extraction-rules>
