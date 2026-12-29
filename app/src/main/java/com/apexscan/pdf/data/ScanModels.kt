@@ -31,7 +31,8 @@ enum class PdfToolType {
     EXPORT_WORD,
     EXPORT_EXCEL,
     QR_GENERATE,
-    SPLIT_BOOK
+    SPLIT_BOOK,
+    ORGANIZE_PAGES
 }
 
 enum class CompressPreset(val jpegQuality: Int, val scaleFactor: Float) {
@@ -117,7 +118,11 @@ data class ScanDocument(
     val sha256: String,
     val pageCount: Int,
     val fileSizeBytes: Long = 0L,
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val folder: String = "",
+    val isFavorite: Boolean = false,
+    val isTrashed: Boolean = false,
+    val trashedAtMillis: Long = 0L
 )
 
 sealed interface AppScreen {
@@ -131,4 +136,5 @@ sealed interface AppScreen {
         val pdfUriString: String,
         val initialMode: String = "SIGN"
     ) : AppScreen
+    data class PdfOrganizer(val pdfUriString: String) : AppScreen
 }

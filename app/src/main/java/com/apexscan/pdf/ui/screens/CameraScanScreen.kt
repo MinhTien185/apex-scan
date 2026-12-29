@@ -71,6 +71,8 @@ import com.apexscan.pdf.R
 import com.apexscan.pdf.data.CaptureMode
 import com.apexscan.pdf.data.QuadPoints
 import com.apexscan.pdf.image.DocumentEdgeDetector
+import com.apexscan.pdf.image.ScanCoachingHint
+import com.apexscan.pdf.image.ScanQualityAdvisor
 import com.apexscan.pdf.ui.theme.EmeraldAccent
 import java.io.File
 import java.util.concurrent.Executors
@@ -113,6 +115,7 @@ fun CameraScanScreen(
     var flashEnabled by remember { mutableStateOf(false) }
     var detectedQuad by remember { mutableStateOf(QuadPoints()) }
     var stabilityProgress by remember { mutableFloatStateOf(0f) }
+    var coachingHint by remember { mutableStateOf(ScanCoachingHint.SEARCHING) }
     var isCapturing by remember { mutableStateOf(false) }
     var lastCapturedToast by remember { mutableStateOf(false) }
 
@@ -251,6 +254,7 @@ fun CameraScanScreen(
                                             mainExecutor.execute {
                                                 detectedQuad = result.quad
                                                 stabilityProgress = result.stabilityProgress
+                                                coachingHint = ScanQualityAdvisor.assess(result.quad, result.confidence, result.sharpness, result.stabilityProgress).hint
                                                 if (captureMode == CaptureMode.AUTO && result.isStable && !isCapturing) {
                                                     triggerCapture()
                                                 }
@@ -356,12 +360,24 @@ fun CameraScanScreen(
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.status_captured), color = Color.White, fontWeight = FontWeight.SemiBold)
                 } else {
-                    val statusText = when {
-                        captureMode == CaptureMode.MANUAL -> stringResource(R.string.status_manual_ready)
-                        stabilityProgress > 0.35f -> stringResource(R.string.status_hold_steady)
-                        else -> stringResource(R.string.status_searching)
+                    val statusText = if (captureMode == CaptureMode.MANUAL) {
+                        stringResource(R.string.status_manual_ready)
+                    } else {
+                        when (coachingHint) {
+                            ScanCoachingHint.SEARCHING -> stringResource(R.string.status_searching)
+                            ScanCoachingHint.MOVE_CLOSER -> stringResource(R.string.smart_scan_move_closer)
+                            ScanCoachingHint.ADJUST_ANGLE -> stringResource(R.string.smart_scan_adjust_angle)
+                            ScanCoachingHint.BLURRY -> stringResource(R.string.smart_scan_blurry)
+                            ScanCoachingHint.HOLD_STEADIER -> stringResource(R.string.status_hold_steady)
+                            ScanCoachingHint.READY -> stringResource(R.string.smart_scan_ready)
+                        }
                     }
-                    Text(statusText, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                    val statusTint = when (coachingHint) {
+                        ScanCoachingHint.READY -> EmeraldAccent
+                        ScanCoachingHint.MOVE_CLOSER, ScanCoachingHint.ADJUST_ANGLE, ScanCoachingHint.BLURRY -> Color(0xFFFBBF24)
+                        else -> Color.White
+                    }
+                    Text(statusText, color = statusTint, style = MaterialTheme.typography.bodyMedium, fontWeight = if (coachingHint == ScanCoachingHint.READY) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
         }

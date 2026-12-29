@@ -157,6 +157,9 @@ import com.apexscan.pdf.data.PdfPageSize
 import com.apexscan.pdf.data.PdfMarginMode
 import com.apexscan.pdf.data.PdfToolType
 import com.apexscan.pdf.data.ScanDocument
+import com.apexscan.pdf.data.DocumentFilterMode
+import com.apexscan.pdf.data.DocumentQueryEngine
+import com.apexscan.pdf.data.DocumentSortOption
 import com.apexscan.pdf.data.ThemeMode
 import com.apexscan.pdf.pdf.PdfToolkit
 import com.apexscan.pdf.ui.components.AnimatedAppLogo
@@ -176,30 +179,6 @@ import com.apexscan.pdf.ui.theme.liquidRimBrush
 import java.text.DateFormat
 import java.util.Date
 
-/**
- * Tap trung toan bo hang so thoi gian & thong so chuyen dong cho thanh dieu huong duoi
- * va chuyen tab (PHAN 1 - Microsoft Word style).
- */
-private object NavMotionTokens {
-    const val PILL_MOVE_MS = 250
-    const val LABEL_REVEAL_MS = 250
-    const val PAGE_EXIT_FADE_MS = 90
-    const val PAGE_ENTER_DELAY_MS = 90
-    const val PAGE_ENTER_MS = 180
-    const val PAGE_ENTER_SLIDE_DP = 8
-    val CAPSULE_HEIGHT = 56.dp
-    val ITEM_HEIGHT = 44.dp
-    val ICON_SIZE = 22.dp
-    val EASING = FastOutSlowInEasing
-}
-
-private data class ToolIconItem(
-    val type: PdfToolType?,
-    val titleRes: Int,
-    val icon: ImageVector,
-    val tint: Color,
-    val action: () -> Unit
-)
 
 @Composable
 fun HomeScreen(
@@ -218,7 +197,13 @@ fun HomeScreen(
     onOpenDocument: (ScanDocument) -> Unit,
     onShareDocument: (ScanDocument) -> Unit,
     onDeleteDocument: (ScanDocument) -> Unit,
-    onToggleLanguage: () -> Unit
+    onToggleLanguage: () -> Unit,
+    onToggleFavorite: (String) -> Unit = {},
+    onToggleFavoriteBatch: (Set<String>) -> Unit = {},
+    onMoveToFolder: (Set<String>, String) -> Unit = { _, _ -> },
+    onMoveToTrash: (Set<String>) -> Unit = {},
+    onRestoreFromTrash: (Set<String>) -> Unit = {},
+    onPermanentDelete: (Set<String>) -> Unit = {}
 ) {
     val isDark = LocalIsDarkTheme.current
     val density = LocalDensity.current
@@ -275,10 +260,19 @@ fun HomeScreen(
 
     var pendingDeleteDoc by remember { mutableStateOf<ScanDocument?>(null) }
     var query by remember { mutableStateOf("") }
+    var filterMode by remember { mutableStateOf(DocumentFilterMode.ALL) }
+    var selectedFolder by remember { mutableStateOf<String?>(null) }
+    var sortOption by remember { mutableStateOf(DocumentSortOption.NEWEST) }
+    var isGridView by remember { mutableStateOf(false) }
+    var multiSelectActive by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showMoveFolderDialog by remember { mutableStateOf(false) }
 
-    val filtered = remember(documents, query) {
-        if (query.isBlank()) documents
-        else documents.filter { it.title.contains(query, ignoreCase = true) }
+    val availableFolders = remember(documents) { DocumentQueryEngine.availableFolders(documents) }
+    val trashCount = remember(documents) { documents.count { it.isTrashed } }
+    val favoriteCount = remember(documents) { documents.count { !it.isTrashed && it.isFavorite } }
+    val filtered = remember(documents, query, filterMode, selectedFolder, sortOption) {
+        DocumentQueryEngine.filterAndSort(documents, query, filterMode, selectedFolder, sortOption)
     }
     val totalPages = remember(documents) { documents.sumOf { it.pageCount } }
     val glassBorder = if (isDark) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.92f)
@@ -309,7 +303,8 @@ fun HomeScreen(
         ToolIconItem(PdfToolType.LOCK_PDF, R.string.tool_lock_pdf, Icons.Rounded.Lock, Color(0xFF22C55E)) { onTriggerPdfTool(PdfToolType.LOCK_PDF) },
         ToolIconItem(PdfToolType.PRINT_PDF, R.string.tool_print_pdf, Icons.Rounded.Print, Color(0xFF06B6D4)) { onTriggerPdfTool(PdfToolType.PRINT_PDF) },
         ToolIconItem(PdfToolType.QR_GENERATE, R.string.tool_qr_generate, Icons.Rounded.QrCode2, Color(0xFF0EA5E9)) { onTriggerPdfTool(PdfToolType.QR_GENERATE) },
-        ToolIconItem(PdfToolType.SPLIT_BOOK, R.string.tool_split_book, Icons.Rounded.MenuBook, Color(0xFFEC4899)) { onTriggerPdfTool(PdfToolType.SPLIT_BOOK) }
+        ToolIconItem(PdfToolType.SPLIT_BOOK, R.string.tool_split_book, Icons.Rounded.MenuBook, Color(0xFFEC4899)) { onTriggerPdfTool(PdfToolType.SPLIT_BOOK) },
+        ToolIconItem(PdfToolType.ORGANIZE_PAGES, R.string.tool_organize_pages, Icons.Rounded.ViewDay, Color(0xFF6366F1)) { onTriggerPdfTool(PdfToolType.ORGANIZE_PAGES) }
     )
 
     val quickFavorites = remember(settings.quickTools, allCatalog) {
@@ -326,7 +321,7 @@ fun HomeScreen(
     }
 
     val editTools = allCatalog.filter {
-        it.type in listOf(PdfToolType.SIGN_PDF, PdfToolType.ADD_LOGO_WATERMARK, PdfToolType.REMOVE_STAMP, PdfToolType.WATERMARK, PdfToolType.COMPRESS, PdfToolType.LOCK_PDF, PdfToolType.PRINT_PDF)
+        it.type in listOf(PdfToolType.ORGANIZE_PAGES, PdfToolType.SIGN_PDF, PdfToolType.ADD_LOGO_WATERMARK, PdfToolType.REMOVE_STAMP, PdfToolType.WATERMARK, PdfToolType.COMPRESS, PdfToolType.LOCK_PDF, PdfToolType.PRINT_PDF)
     }
 
     Box(modifier = Modifier.fillMaxSize().background(bgBrush)) {
@@ -520,6 +515,73 @@ fun HomeScreen(
                         )
                     }
 
+                    // Document Manager Controls (Filter / Folders / Sort / Grid-List / Multi-Select)
+                    item {
+                        DocumentManagerControls(
+                            filterMode = filterMode,
+                            onFilterModeChange = {
+                                filterMode = it
+                                selectedIds = emptySet()
+                            },
+                            selectedFolder = selectedFolder,
+                            onSelectFolder = {
+                                selectedFolder = it
+                                selectedIds = emptySet()
+                            },
+                            folders = availableFolders,
+                            sortOption = sortOption,
+                            onSortChange = { sortOption = it },
+                            isGridView = isGridView,
+                            onToggleGridView = { isGridView = !isGridView },
+                            multiSelectActive = multiSelectActive,
+                            onToggleMultiSelect = {
+                                multiSelectActive = !multiSelectActive
+                                if (!multiSelectActive) selectedIds = emptySet()
+                            },
+                            trashCount = trashCount,
+                            favoriteCount = favoriteCount,
+                            isDark = isDark,
+                            accent = accent,
+                            borderColor = glassBorder
+                        )
+                    }
+
+                    if (multiSelectActive && selectedIds.isNotEmpty()) {
+                        item {
+                            BatchActionBar(
+                                selectedCount = selectedIds.size,
+                                inTrash = filterMode == DocumentFilterMode.TRASH,
+                                accent = accent,
+                                isDark = isDark,
+                                borderColor = glassBorder,
+                                onClear = {
+                                    selectedIds = emptySet()
+                                    multiSelectActive = false
+                                },
+                                onFavorite = {
+                                    onToggleFavoriteBatch(selectedIds)
+                                    selectedIds = emptySet()
+                                    multiSelectActive = false
+                                },
+                                onMoveFolder = { showMoveFolderDialog = true },
+                                onTrashOrRestore = {
+                                    if (filterMode == DocumentFilterMode.TRASH) {
+                                        onRestoreFromTrash(selectedIds)
+                                    } else {
+                                        onMoveToTrash(selectedIds)
+                                    }
+                                    selectedIds = emptySet()
+                                    multiSelectActive = false
+                                },
+                                onPermanentDelete = {
+                                    onPermanentDelete(selectedIds)
+                                    selectedIds = emptySet()
+                                    multiSelectActive = false
+                                }
+                            )
+                        }
+                    }
+
                     // Documents
                     if (filtered.isEmpty()) {
                         item {
@@ -575,23 +637,81 @@ fun HomeScreen(
                                     }
                             )
                         }
-                        items(filtered, key = { it.id }) { doc ->
-                            Box(
-                                modifier = Modifier.graphicsLayer {
-                                    alpha = showDocs
-                                    translationY = (1f - showDocs) * itemSlidePx
+                        if (isGridView) {
+                            val rows = filtered.chunked(2)
+                            items(rows.size, key = { "grid_${rows[it].first().id}" }) { rowIndex ->
+                                val rowDocs = rows[rowIndex]
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .graphicsLayer {
+                                            alpha = showDocs
+                                            translationY = (1f - showDocs) * itemSlidePx
+                                        },
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    rowDocs.forEach { doc ->
+                                        val isSel = doc.id in selectedIds
+                                        DocumentGlassCard(
+                                            document = doc,
+                                            isDark = isDark,
+                                            accent = accent,
+                                            secondary = secondary,
+                                            borderColor = glassBorder,
+                                            compactGrid = true,
+                                            multiSelectActive = multiSelectActive,
+                                            isSelected = isSel,
+                                            modifier = Modifier.weight(1f),
+                                            onOpen = {
+                                                if (multiSelectActive) {
+                                                    selectedIds = if (isSel) selectedIds - doc.id else selectedIds + doc.id
+                                                } else if (!doc.isTrashed) {
+                                                    onOpenDocument(doc)
+                                                }
+                                            },
+                                            onShare = { onShareDocument(doc) },
+                                            onDelete = {
+                                                if (doc.isTrashed) pendingDeleteDoc = doc else onMoveToTrash(setOf(doc.id))
+                                            },
+                                            onToggleFavorite = { onToggleFavorite(doc.id) },
+                                            onRestore = { onRestoreFromTrash(setOf(doc.id)) }
+                                        )
+                                    }
+                                    if (rowDocs.size == 1) Spacer(Modifier.weight(1f))
                                 }
-                            ) {
-                            DocumentGlassCard(
-                                document = doc,
-                                isDark = isDark,
-                                accent = accent,
-                                secondary = secondary,
-                                borderColor = glassBorder,
-                                onOpen = { onOpenDocument(doc) },
-                                onShare = { onShareDocument(doc) },
-                                onDelete = { pendingDeleteDoc = doc }
-                            )
+                            }
+                        } else {
+                            items(filtered, key = { it.id }) { doc ->
+                                val isSel = doc.id in selectedIds
+                                Box(
+                                    modifier = Modifier.graphicsLayer {
+                                        alpha = showDocs
+                                        translationY = (1f - showDocs) * itemSlidePx
+                                    }
+                                ) {
+                                    DocumentGlassCard(
+                                        document = doc,
+                                        isDark = isDark,
+                                        accent = accent,
+                                        secondary = secondary,
+                                        borderColor = glassBorder,
+                                        multiSelectActive = multiSelectActive,
+                                        isSelected = isSel,
+                                        onOpen = {
+                                            if (multiSelectActive) {
+                                                selectedIds = if (isSel) selectedIds - doc.id else selectedIds + doc.id
+                                            } else if (!doc.isTrashed) {
+                                                onOpenDocument(doc)
+                                            }
+                                        },
+                                        onShare = { onShareDocument(doc) },
+                                        onDelete = {
+                                            if (doc.isTrashed) pendingDeleteDoc = doc else onMoveToTrash(setOf(doc.id))
+                                        },
+                                        onToggleFavorite = { onToggleFavorite(doc.id) },
+                                        onRestore = { onRestoreFromTrash(setOf(doc.id)) }
+                                    )
+                                }
                             }
                         }
                     }
@@ -686,6 +806,18 @@ fun HomeScreen(
             }
         }
 
+        if (showMoveFolderDialog) {
+            MoveToFolderDialog(
+                existingFolders = availableFolders,
+                onDismiss = { showMoveFolderDialog = false },
+                onConfirm = { targetFolder ->
+                    onMoveToFolder(selectedIds, targetFolder)
+                    showMoveFolderDialog = false
+                    selectedIds = emptySet()
+                    multiSelectActive = false
+                }
+            )
+        }
         pendingDeleteDoc?.let { target ->
             AlertDialog(
                 onDismissRequest = { pendingDeleteDoc = null },
@@ -1068,314 +1200,3 @@ private fun AboutSettingsTab(
     }
 }
 
-private data class WordNavTab(
-    val index: Int,
-    val labelRes: Int,
-    val kind: NavIconKind
-)
-
-/**
- * Thanh dieu huong duoi kieu Microsoft Word:
- * - Mot nen vien thuoc duy nhat truot & co gian muot theo vi tri/chieu rong muc dang chon
- * - Muc chon: icon dac + nhan ben phai icon (lo dan tu trai sang phai)
- * - Muc chua chon: chi co icon vien, khong nhan
- * - Nhan lien tuc: chuyen huong animation ngay tu vi tri hien tai (khong nhay ve dau)
- */
-@Composable
-private fun WordStyleBottomNav(
-    activeTab: Int,
-    accent: Color,
-    isDark: Boolean,
-    onSelectTab: (Int) -> Unit
-) {
-    val tabs = remember {
-        listOf(
-            WordNavTab(0, R.string.nav_files, NavIconKind.FILES),
-            WordNavTab(1, R.string.nav_tools, NavIconKind.TOOLS),
-            WordNavTab(2, R.string.nav_about, NavIconKind.SETTINGS)
-        )
-    }
-    val itemBounds = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
-    val navTransition = updateTransition(targetState = activeTab, label = "word_nav_transition")
-    val pillX = navTransition.animateFloat(
-        transitionSpec = { tween(NavMotionTokens.PILL_MOVE_MS, easing = NavMotionTokens.EASING) },
-        label = "pill_x"
-    ) { tabIdx -> itemBounds[tabIdx]?.first ?: 0f }
-    val pillWidth = navTransition.animateFloat(
-        transitionSpec = { tween(NavMotionTokens.PILL_MOVE_MS, easing = NavMotionTokens.EASING) },
-        label = "pill_width"
-    ) { tabIdx -> itemBounds[tabIdx]?.second ?: 0f }
-
-    val capsuleBg = if (isDark) Color(0xF5161F30) else Color(0xFFFFFFFF)
-    val capsuleBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color(0xFFE5E7EB)
-    val pillBg = accent.copy(alpha = if (isDark) 0.24f else 0.16f)
-    val activeFg = if (isDark) Color.White else Color(0xFF0F172A)
-    val inactiveFg = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
-
-    Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = capsuleBg,
-        border = BorderStroke(1.dp, capsuleBorder),
-        shadowElevation = 8.dp,
-        modifier = Modifier
-            .wrapContentWidth()
-            .height(NavMotionTokens.CAPSULE_HEIGHT)
-    ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            // Single shared sliding + resizing pill background (drawn via graphicsLayer)
-            if (pillWidth.value > 0f) {
-                Box(
-                    modifier = Modifier
-                        .graphicsLayer {
-                            translationX = pillX.value
-                        }
-                        .width(with(LocalDensity.current) { pillWidth.value.toDp() })
-                        .height(NavMotionTokens.ITEM_HEIGHT)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(pillBg)
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                tabs.forEach { tab ->
-                    val selected = activeTab == tab.index
-                    val interactionSource = remember { MutableInteractionSource() }
-                    val pressed by interactionSource.collectIsPressedAsState()
-                    val showFilled = selected || pressed
-                    val label = stringResource(tab.labelRes)
-
-                    Box(
-                        modifier = Modifier
-                            .height(NavMotionTokens.ITEM_HEIGHT)
-                            .onGloballyPositioned { coords ->
-                                val x = coords.positionInParent().x
-                                val w = coords.size.width.toFloat()
-                                val prev = itemBounds[tab.index]
-                                if (prev == null || prev.first != x || prev.second != w) {
-                                    itemBounds[tab.index] = x to w
-                                }
-                            }
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(
-                                if (pressed && !selected) {
-                                    (if (isDark) Color.White else Color.Black).copy(alpha = 0.08f)
-                                } else {
-                                    Color.Transparent
-                                }
-                            )
-                            .clickable(
-                                interactionSource = interactionSource,
-                                indication = ripple(bounded = true, color = accent.copy(alpha = 0.22f)),
-                                onClick = { onSelectTab(tab.index) }
-                            )
-                            .padding(horizontal = if (selected) 14.dp else 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            AnimatedNavIcon(
-                                kind = tab.kind,
-                                selected = selected,
-                                pressed = pressed,
-                                tint = if (selected) accent else if (pressed) activeFg else inactiveFg,
-                                contentDescription = label,
-                                modifier = Modifier.size(NavMotionTokens.ICON_SIZE)
-                            )
-                            AnimatedVisibility(
-                                visible = selected,
-                                enter = expandHorizontally(
-                                    animationSpec = tween(NavMotionTokens.LABEL_REVEAL_MS, easing = NavMotionTokens.EASING),
-                                    expandFrom = Alignment.Start
-                                ) + fadeIn(
-                                    animationSpec = tween(NavMotionTokens.LABEL_REVEAL_MS, easing = NavMotionTokens.EASING)
-                                ),
-                                exit = shrinkHorizontally(
-                                    animationSpec = tween(NavMotionTokens.LABEL_REVEAL_MS - 40, easing = NavMotionTokens.EASING),
-                                    shrinkTowards = Alignment.Start
-                                ) + fadeOut(
-                                    animationSpec = tween(NavMotionTokens.LABEL_REVEAL_MS - 80, easing = NavMotionTokens.EASING)
-                                )
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = label,
-                                        color = activeFg,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuickChipClean(item: ToolIconItem, isDark: Boolean) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .width(86.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(liquidGlassFill(isDark))
-            .border(1.dp, if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.9f), RoundedCornerShape(18.dp))
-            .clickable(interactionSource = interactionSource, indication = ripple(), onClick = item.action)
-            .padding(vertical = 12.dp, horizontal = 6.dp)
-    ) {
-        Box(
-            modifier = Modifier.size(42.dp).clip(CircleShape).background(item.tint.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center
-        ) {
-            AnimatedToolIcon(item.type, item.icon, item.tint, pressed, Modifier.size(21.dp))
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(item.titleRes),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
-@Composable
-private fun ToolCategoryCard(
-    title: String,
-    items: List<ToolIconItem>,
-    isDark: Boolean,
-    accent: Color,
-    borderColor: Color
-) {
-    Surface(shape = RoundedCornerShape(22.dp), color = liquidGlassFill(isDark), border = BorderStroke(1.dp, borderColor), modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp)) {
-            Row(modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text("${items.size}", style = MaterialTheme.typography.labelSmall, color = accent, fontWeight = FontWeight.Bold)
-            }
-            items.chunked(4).forEachIndexed { rowIdx, rowItems ->
-                if (rowIdx > 0) Spacer(Modifier.height(14.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                    rowItems.forEachIndexed { colIdx, item ->
-                        val interactionSource = remember { MutableInteractionSource() }
-                        val pressed by interactionSource.collectIsPressedAsState()
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable(interactionSource = interactionSource, indication = ripple(), onClick = item.action)
-                                .padding(vertical = 4.dp, horizontal = 2.dp)
-                        ) {
-                            Box(modifier = Modifier.size(50.dp).clip(CircleShape).background(item.tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                                AnimatedToolIcon(
-                                    type = item.type,
-                                    icon = item.icon,
-                                    tint = item.tint,
-                                    pressed = pressed,
-                                    modifier = Modifier.size(24.dp),
-                                    appearDelayMs = (rowIdx * 4 + colIdx) * 60L
-                                )
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            Text(stringResource(item.titleRes), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatBadge(text: String, accent: Color) {
-    Surface(shape = RoundedCornerShape(999.dp), color = Color.White.copy(alpha = 0.10f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))) {
-        Text(text = text, color = accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-    }
-}
-
-@Composable
-private fun DocumentGlassCard(
-    document: ScanDocument,
-    isDark: Boolean,
-    accent: Color,
-    secondary: Color,
-    borderColor: Color,
-    onOpen: () -> Unit,
-    onShare: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val dateLabel = remember(document.createdAtMillis) {
-        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(document.createdAtMillis))
-    }
-    val sizeLabel = remember(document.fileSizeBytes) {
-        if (document.fileSizeBytes > 0) PdfToolkit.formatFileSize(document.fileSizeBytes) else ""
-    }
-
-    Surface(shape = RoundedCornerShape(18.dp), color = liquidGlassFill(isDark), border = BorderStroke(1.dp, borderColor), modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
-        Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(accent.copy(alpha = 0.22f), secondary.copy(alpha = 0.16f)))),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.Description, contentDescription = null, tint = accent)
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(document.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val pagesLabel = if (document.pageCount == 1) stringResource(R.string.page_single) else stringResource(R.string.pages_count, document.pageCount)
-                val meta = buildString {
-                    append(pagesLabel)
-                    if (sizeLabel.isNotBlank()) append(" · $sizeLabel")
-                    append(" · $dateLabel")
-                }
-                Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (document.sha256.isNotBlank()) {
-                    Text("${stringResource(R.string.sha256_label)}: ${document.sha256.take(16)}…", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = accent, maxLines = 1)
-                }
-            }
-            IconButton(onClick = onShare) {
-                Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.share_pdf))
-            }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.delete_document), tint = MaterialTheme.colorScheme.error)
-            }
-        }
-    }
-}
-
-@Composable
-private fun GlassCard(
-    isDark: Boolean,
-    accent: Color,
-    borderColor: Color,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = liquidGlassFill(isDark),
-        border = BorderStroke(1.dp, borderColor),
-        shadowElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(14.dp), content = content)
-    }
-}

@@ -319,4 +319,50 @@
     <string name="viewer_tools">Tools</string>
     <string name="viewer_tab_all">All</string>
     <string name="viewer_watermark">Watermark</string>
+    <!-- Document Manager v4.1 (P1) -->
+    <string name="dm_filter_all">All</string>
+    <string name="dm_filter_favorites">Favorites (%1$d)</string>
+    <string name="dm_filter_trash">Trash (%1$d)</string>
+    <string name="dm_sort_newest">Newest</string>
+    <string name="dm_sort_name">Name</string>
+    <string name="dm_sort_size">Size</string>
+    <string name="dm_sort_pages">Pages</string>
+    <string name="dm_toggle_layout">Switch grid or list layout</string>
+    <string name="dm_multi_select">Multi-select documents</string>
+    <string name="dm_selected_count">%1$d selected</string>
+    <string name="dm_restore">Restore</string>
+    <string name="dm_delete_forever">Delete forever</string>
+    <string name="dm_favorite_action">Toggle favorite</string>
+    <string name="dm_move_folder">Move to folder</string>
+    <string name="dm_move_trash">Move to trash</string>
+    <string name="dm_folder_name_hint">Folder name</string>
+    <string name="dm_folder_clear_hint">Leave empty to remove from folder.</string>
+    <string name="dm_moved_to_folder">Moved to folder: %1$s</string>
+    <string name="dm_folder_cleared">Removed from folder</string>
+    <string name="dm_moved_to_trash">Moved %1$d item(s) to trash</string>
+    <string name="dm_restored_count">Restored %1$d item(s)</string>
+    <string name="dm_deleted_count">Permanently deleted %1$d item(s)</string>
+    <!-- Pro PDF v4.2 (P1) -->
+    <string name="tool_organize_pages">Organize pages</string>
+    <string name="pro_organizer_title">Organize Pages</string>
+    <string name="pro_organizer_subtitle">%1$d pages · Reorder, rotate, duplicate</string>
+    <string name="pro_undo">Undo</string>
+    <string name="pro_redo">Redo</string>
+    <string name="pro_rotate">Rotate 90°</string>
+    <string name="pro_duplicate">Duplicate page</string>
+    <string name="pro_export_pdf">Export PDF</string>
+    <!-- Smart Scan v4.3 (P1) -->
+    <string name="smart_scan_move_closer">Move closer to the document</string>
+    <string name="smart_scan_adjust_angle">Hold phone level with the page</string>
+    <string name="smart_scan_blurry">Image looks blurry — focus gently</string>
+    <string name="smart_scan_ready">Sharp &amp; steady — capturing…</string>
+    <!-- Intelligence v4.4 (P2) -->
+    <string name="intel_suggested_title">Suggested name: %1$s</string>
+    <string name="intel_category_label">Category: %1$s</string>
+    <string name="intel_summary_title">Quick Summary</string>
+    <string name="intel_fields_title">Detected Fields</string>
+    <!-- Ecosystem v4.5 (P2) -->
+    <string name="eco_export_csv">Export library CSV</string>
+    <string name="eco_export_markdown">Export library summary</string>
+    <string name="eco_backup_ready">Library backup ready</string>
 </resources>

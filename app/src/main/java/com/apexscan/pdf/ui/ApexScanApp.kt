@@ -70,11 +70,13 @@ import com.apexscan.pdf.pdf.BookSpreadSplitter
 import com.apexscan.pdf.ui.screens.QrGeneratorDialog
 import com.apexscan.pdf.pdf.PdfExporter
 import com.apexscan.pdf.pdf.PdfExtendedToolkit
+import com.apexscan.pdf.pdf.PdfProToolkit
 import com.apexscan.pdf.pdf.PdfToolkit
 import com.apexscan.pdf.ui.screens.CameraScanScreen
 import com.apexscan.pdf.ui.screens.HomeScreen
 import com.apexscan.pdf.ui.screens.PdfPreviewScreen
 import com.apexscan.pdf.ui.screens.ReviewExportScreen
+import com.apexscan.pdf.ui.screens.PdfPageOrganizerScreen
 import com.apexscan.pdf.ui.screens.PdfPlacementScreen
 import com.apexscan.pdf.ui.screens.SignaturePadScreen
 import com.apexscan.pdf.ui.screens.TransformWarpScreen
@@ -326,6 +328,9 @@ fun ApexScanApp(
             PdfToolType.SIGN_PDF -> {
                 currentScreen = AppScreen.PdfPlacement(uri.toString(), "SIGN")
             }
+            PdfToolType.ORGANIZE_PAGES -> {
+                currentScreen = AppScreen.PdfOrganizer(uri.toString())
+            }
             PdfToolType.SPLIT_BOOK -> {
                 isBusy = true
                 scope.launch {
@@ -505,7 +510,32 @@ fun ApexScanApp(
                             }
                         }
                     },
-                    onToggleLanguage = { LocaleManager.toggleLanguage() }
+                    onToggleLanguage = { LocaleManager.toggleLanguage() },
+                    onToggleFavorite = { docId ->
+                        documents = repository.toggleFavorite(docId)
+                    },
+                    onToggleFavoriteBatch = { ids ->
+                        documents = repository.toggleFavoriteBatch(ids)
+                    },
+                    onMoveToFolder = { ids, folder ->
+                        documents = repository.moveToFolder(ids, folder)
+                        showMsg(
+                            if (folder.isBlank()) context.getString(R.string.dm_folder_cleared)
+                            else context.getString(R.string.dm_moved_to_folder, folder)
+                        )
+                    },
+                    onMoveToTrash = { ids ->
+                        documents = repository.moveToTrash(ids)
+                        showMsg(context.getString(R.string.dm_moved_to_trash, ids.size))
+                    },
+                    onRestoreFromTrash = { ids ->
+                        documents = repository.restoreFromTrash(ids)
+                        showMsg(context.getString(R.string.dm_restored_count, ids.size))
+                    },
+                    onPermanentDelete = { ids ->
+                        documents = repository.permanentlyDelete(ids)
+                        showMsg(context.getString(R.string.dm_deleted_count, ids.size))
+                    }
                 )
 
                 is AppScreen.PdfPreview -> PdfPreviewScreen(
@@ -537,6 +567,37 @@ fun ApexScanApp(
                             } else {
                                 pendingTool = PdfToolType.SIGN_PDF
                                 singlePdfPicker.launch(arrayOf("application/pdf"))
+                            }
+                        }
+                    }
+                )
+
+                is AppScreen.PdfOrganizer -> PdfPageOrganizerScreen(
+                    pdfUriString = screen.pdfUriString,
+                    isBusy = isBusy,
+                    onCancel = { currentScreen = AppScreen.Home },
+                    onExport = { plan ->
+                        scope.launch {
+                            isBusy = true
+                            val title = "Organized_${System.currentTimeMillis() % 100000}"
+                            runCatching {
+                                withContext(Dispatchers.IO) {
+                                    PdfProToolkit.applyPagePlan(
+                                        context = context,
+                                        sourceUri = Uri.parse(screen.pdfUriString),
+                                        plan = plan,
+                                        outputTitle = title,
+                                        outputDir = repository.exportsDir
+                                    )
+                                }
+                            }.onSuccess { doc ->
+                                documents = repository.saveDocument(doc)
+                                isBusy = false
+                                currentScreen = AppScreen.Home
+                                showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes)))
+                            }.onFailure { e ->
+                                isBusy = false
+                                showMsg(context.getString(R.string.tool_error, e.localizedMessage ?: "Error"))
                             }
                         }
                     }

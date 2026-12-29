@@ -64,7 +64,11 @@ class DocumentRepository(private val context: Context) {
                                 sha256 = obj.optString("sha256", ""),
                                 pageCount = obj.getInt("pageCount"),
                                 fileSizeBytes = obj.optLong("fileSizeBytes", f.length()),
-                                createdAtMillis = obj.getLong("createdAtMillis")
+                                createdAtMillis = obj.getLong("createdAtMillis"),
+                                folder = obj.optString("folder", ""),
+                                isFavorite = obj.optBoolean("isFavorite", false),
+                                isTrashed = obj.optBoolean("isTrashed", false),
+                                trashedAtMillis = obj.optLong("trashedAtMillis", 0L)
                             )
                         )
                     }
@@ -102,6 +106,69 @@ class DocumentRepository(private val context: Context) {
         return updated
     }
 
+    fun toggleFavorite(docId: String): List<ScanDocument> {
+        val updated = loadDocuments().map { doc ->
+            if (doc.id == docId) doc.copy(isFavorite = !doc.isFavorite) else doc
+        }
+        persist(updated)
+        return updated
+    }
+
+    fun toggleFavoriteBatch(docIds: Set<String>): List<ScanDocument> {
+        val current = loadDocuments()
+        val anyUnstarred = current.any { it.id in docIds && !it.isFavorite }
+        val updated = current.map { doc ->
+            if (doc.id in docIds) doc.copy(isFavorite = anyUnstarred) else doc
+        }
+        persist(updated)
+        return updated
+    }
+
+    fun renameDocument(docId: String, newTitle: String): List<ScanDocument> {
+        val clean = newTitle.trim()
+        if (clean.isEmpty()) return loadDocuments()
+        val updated = loadDocuments().map { doc ->
+            if (doc.id == docId) doc.copy(title = clean) else doc
+        }
+        persist(updated)
+        return updated
+    }
+
+    fun moveToFolder(docIds: Set<String>, folder: String): List<ScanDocument> {
+        val clean = folder.trim()
+        val updated = loadDocuments().map { doc ->
+            if (doc.id in docIds) doc.copy(folder = clean) else doc
+        }
+        persist(updated)
+        return updated
+    }
+
+    fun moveToTrash(docIds: Set<String>): List<ScanDocument> {
+        val now = System.currentTimeMillis()
+        val updated = loadDocuments().map { doc ->
+            if (doc.id in docIds) doc.copy(isTrashed = true, trashedAtMillis = now) else doc
+        }
+        persist(updated)
+        return updated
+    }
+
+    fun restoreFromTrash(docIds: Set<String>): List<ScanDocument> {
+        val updated = loadDocuments().map { doc ->
+            if (doc.id in docIds) doc.copy(isTrashed = false, trashedAtMillis = 0L) else doc
+        }
+        persist(updated)
+        return updated
+    }
+
+    fun permanentlyDelete(docIds: Set<String>): List<ScanDocument> {
+        val current = loadDocuments()
+        val toRemove = current.filter { it.id in docIds }
+        val remaining = current.filterNot { it.id in docIds }
+        persist(remaining)
+        toRemove.forEach { commitDeleteFile(it) }
+        return remaining
+    }
+
     private fun persist(docs: List<ScanDocument>) {
         val array = JSONArray()
         docs.forEach { doc ->
@@ -114,6 +181,10 @@ class DocumentRepository(private val context: Context) {
                     put("pageCount", doc.pageCount)
                     put("fileSizeBytes", doc.fileSizeBytes)
                     put("createdAtMillis", doc.createdAtMillis)
+                    put("folder", doc.folder)
+                    put("isFavorite", doc.isFavorite)
+                    put("isTrashed", doc.isTrashed)
+                    put("trashedAtMillis", doc.trashedAtMillis)
                 }
             )
         }

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="exports/" />
+        <exclude domain="file" path="pages/" />
+        <exclude domain="file" path="signatures/" />
+        <exclude domain="file" path="document_index.json" />
+        <exclude domain="file" path="document_notes.json" />
+        <exclude domain="cache" path="." />
+        <include domain="sharedpref" path="apexscan_settings.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="exports/" />
+        <exclude domain="file" path="pages/" />
+        <exclude domain="file" path="signatures/" />
+        <exclude domain="file" path="document_index.json" />
+        <exclude domain="file" path="document_notes.json" />
+        <exclude domain="cache" path="." />
+        <include domain="sharedpref" path="apexscan_settings.xml" />
+    </device-transfer>
+</data-extraction-rules>

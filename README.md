@@ -69,3 +69,11 @@ After pushing, GitHub Actions will automatically:
    └── unpacked_contents/  # Extracted manifest/, dex/, meta_inf/, resources/
    ```
 4. Upload downloadable artifacts and commit the organized `releases/` folder to your repo.
+
+## Roadmap 4.0–4.5 Completed
+- **v4.0.0 (build 43) — P0 Foundation**: Android backup rules, standardized `AppResult`/`AppError`, immutable `TaskUiState` ViewModel, modularized `HomeBottomNav` & `HomeComponents`, JUnit 4 unit tests in CI.
+- **v4.1.0 (build 44) — P1 Document Manager**: Folders, favorites, trash/restore, sorting, grid/list layout toggle, multi-select batch action bar (`DocumentQueryEngine`, `DocumentManagerBar`).
+- **v4.2.0 (build 45) — P1 Pro PDF**: Lossless PDFBox page organizer (`PdfPageOrganizerScreen`), `UndoRedoStack`, true pixel-level redaction, invisible searchable OCR text layer (`PdfProToolkit`).
+- **v4.3.0 (build 46) — P1 Smart Scan**: Pure JVM live coaching advisor (`ScanQualityAdvisor`) for framing area, skew angle, focus sharpness, and capture readiness in `CameraScanScreen`.
+- **v4.4.0 (build 47) — P2 Intelligence**: Offline VI/EN classifier (8 categories), smart filename suggestions, key-field extraction, and extractive quick summaries (`DocumentIntelligenceEngine`).
+- **v4.5.0 (build 48) — P2 Ecosystem**: Portable RFC-4180 CSV & Markdown library catalog export and identity-deduplicating merge (`LibraryBackupManager`).

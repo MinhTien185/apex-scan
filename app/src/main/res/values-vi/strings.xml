@@ -319,4 +319,50 @@
     <string name="viewer_tools">Công cụ</string>
     <string name="viewer_tab_all">Tất cả</string>
     <string name="viewer_watermark">Thêm watermark</string>
+    <!-- Document Manager v4.1 (P1) -->
+    <string name="dm_filter_all">Tất cả</string>
+    <string name="dm_filter_favorites">Yêu thích (%1$d)</string>
+    <string name="dm_filter_trash">Thùng rác (%1$d)</string>
+    <string name="dm_sort_newest">Mới nhất</string>
+    <string name="dm_sort_name">Tên</string>
+    <string name="dm_sort_size">Dung lượng</string>
+    <string name="dm_sort_pages">Số trang</string>
+    <string name="dm_toggle_layout">Đổi dạng lưới hoặc danh sách</string>
+    <string name="dm_multi_select">Chọn nhiều tài liệu</string>
+    <string name="dm_selected_count">Đã chọn %1$d</string>
+    <string name="dm_restore">Khôi phục</string>
+    <string name="dm_delete_forever">Xóa vĩnh viễn</string>
+    <string name="dm_favorite_action">Đánh dấu yêu thích</string>
+    <string name="dm_move_folder">Chuyển vào thư mục</string>
+    <string name="dm_move_trash">Chuyển vào thùng rác</string>
+    <string name="dm_folder_name_hint">Tên thư mục</string>
+    <string name="dm_folder_clear_hint">Để trống nếu muốn bỏ khỏi thư mục.</string>
+    <string name="dm_moved_to_folder">Đã chuyển vào thư mục: %1$s</string>
+    <string name="dm_folder_cleared">Đã bỏ khỏi thư mục</string>
+    <string name="dm_moved_to_trash">Đã chuyển %1$d mục vào thùng rác</string>
+    <string name="dm_restored_count">Đã khôi phục %1$d mục</string>
+    <string name="dm_deleted_count">Đã xóa vĩnh viễn %1$d mục</string>
+    <!-- Pro PDF v4.2 (P1) -->
+    <string name="tool_organize_pages">Sắp xếp trang</string>
+    <string name="pro_organizer_title">Sắp xếp trang PDF</string>
+    <string name="pro_organizer_subtitle">%1$d trang · Đổi vị trí, xoay, nhân bản</string>
+    <string name="pro_undo">Hoàn tác</string>
+    <string name="pro_redo">Làm lại</string>
+    <string name="pro_rotate">Xoay 90°</string>
+    <string name="pro_duplicate">Nhân bản trang</string>
+    <string name="pro_export_pdf">Xuất PDF</string>
+    <!-- Smart Scan v4.3 (P1) -->
+    <string name="smart_scan_move_closer">Đưa camera lại gần tài liệu hơn</string>
+    <string name="smart_scan_adjust_angle">Giữ điện thoại song song với mặt giấy</string>
+    <string name="smart_scan_blurry">Ảnh hơi mờ — chờ lấy nét lại</string>
+    <string name="smart_scan_ready">Rõ nét &amp; ổn định — đang chụp…</string>
+    <!-- Intelligence v4.4 (P2) -->
+    <string name="intel_suggested_title">Tên gợi ý: %1$s</string>
+    <string name="intel_category_label">Phân loại: %1$s</string>
+    <string name="intel_summary_title">Tóm tắt nhanh</string>
+    <string name="intel_fields_title">Trường thông tin phát hiện</string>
+    <!-- Ecosystem v4.5 (P2) -->
+    <string name="eco_export_csv">Xuất danh sách thư viện (CSV)</string>
+    <string name="eco_export_markdown">Xuất tóm tắt thư viện (Markdown)</string>
+    <string name="eco_backup_ready">Đã tạo bản sao lưu thư viện</string>
 </resources>
