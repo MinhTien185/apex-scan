@@ -81,7 +81,7 @@ fun ToolGridSheet(
                                     modifier = Modifier.size(if (tiled) 58.dp else 50.dp),
                                     tile = true,
                                     tint = Color.White,
-                                    animate = false
+                                    animate = true
                                 )
                             } else {
                                 Box(

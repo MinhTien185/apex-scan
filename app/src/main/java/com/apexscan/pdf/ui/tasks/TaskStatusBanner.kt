@@ -20,6 +20,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.apexscan.pdf.R
 import com.apexscan.pdf.ui.TaskUiState
+import com.apexscan.pdf.ui.components.ApexIcon
+import com.apexscan.pdf.ui.components.ApexIconId
 import com.apexscan.pdf.ui.components.DesignSystemTokens
 import com.apexscan.pdf.ui.theme.liquidGlassFill
 
@@ -53,7 +55,7 @@ fun TaskStatusBanner(
             horizontalArrangement = Arrangement.spacedBy(DesignSystemTokens.SpaceSm)
         ) {
             if (taskState.isBusy) {
-                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = accent)
+                ApexIcon(id = taskState.activeIcon ?: ApexIconId.VIEW_PDF, contentDescription = null, modifier = Modifier.size(26.dp), tile = true, tint = Color.White, animate = true)
                 Text(
                     text = taskState.activeLabel.ifBlank { stringResource(R.string.app_name) + "…" },
                     style = MaterialTheme.typography.labelMedium,

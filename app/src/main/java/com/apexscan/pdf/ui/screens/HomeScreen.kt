@@ -165,6 +165,8 @@ import com.apexscan.pdf.pdf.PdfToolkit
 import com.apexscan.pdf.ui.components.AnimatedAppLogo
 import com.apexscan.pdf.ui.components.AnimatedNavIcon
 import com.apexscan.pdf.ui.components.AnimatedToolIcon
+import com.apexscan.pdf.ui.components.ApexIconId
+import com.apexscan.pdf.ui.components.ApexIcon
 import com.apexscan.pdf.ui.components.LanguageSwitchPill
 import com.apexscan.pdf.ui.components.NavIconKind
 import com.apexscan.pdf.ui.theme.LocalAccentPrimary
@@ -185,6 +187,8 @@ fun HomeScreen(
     documents: List<ScanDocument>,
     settings: AppSettings,
     isBusy: Boolean,
+    activeTaskIcon: ApexIconId? = null,
+    activeTaskLabel: String = "",
     entranceActive: Boolean = false,
     entranceStarted: Boolean = true,
     activeTab: Int = 0,
@@ -839,11 +843,25 @@ fun HomeScreen(
 
         if (isBusy) {
             Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
-                Surface(shape = RoundedCornerShape(18.dp), color = ObsidianNavy, border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))) {
-                    Row(modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(color = accent, strokeWidth = 3.dp, modifier = Modifier.size(24.dp))
-                        Spacer(Modifier.width(14.dp))
-                        Text(stringResource(R.string.processing), color = Color.White, fontWeight = FontWeight.SemiBold)
+                Surface(shape = RoundedCornerShape(22.dp), color = ObsidianNavy, border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ApexIcon(
+                            id = activeTaskIcon ?: ApexIconId.VIEW_PDF,
+                            contentDescription = null,
+                            modifier = Modifier.size(64.dp),
+                            tile = true,
+                            tint = Color.White,
+                            animate = true
+                        )
+                        Text(
+                            text = activeTaskLabel.ifBlank { stringResource(R.string.processing) },
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }

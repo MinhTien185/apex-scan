@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import com.apexscan.pdf.core.AppError
 import com.apexscan.pdf.core.mapThrowableToAppError
 import com.apexscan.pdf.data.ScannedPage
+import com.apexscan.pdf.ui.components.ApexIconId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.update
 data class TaskUiState(
     val isBusy: Boolean = false,
     val activeLabel: String = "",
+    val activeIcon: ApexIconId? = null,
     val progress: Float? = null,
     val error: AppError? = null
 )
@@ -30,8 +32,8 @@ class ApexScanViewModel : ViewModel() {
     private val _taskState = MutableStateFlow(TaskUiState())
     val taskState: StateFlow<TaskUiState> = _taskState.asStateFlow()
 
-    fun startTask(label: String = "") {
-        _taskState.value = TaskUiState(isBusy = true, activeLabel = label, progress = null, error = null)
+    fun startTask(label: String = "", icon: ApexIconId? = null) {
+        _taskState.value = TaskUiState(isBusy = true, activeLabel = label, activeIcon = icon, progress = null, error = null)
     }
 
     fun updateProgress(progress: Float?) {

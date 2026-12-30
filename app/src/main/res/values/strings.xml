@@ -182,10 +182,13 @@
     <string name="logo_opacity_label">Opacity: %1$d%%</string>
     <string name="logo_size_label">Size: %1$d%%</string>
     <string name="whats_new_title">What\'s New?</string>
-    <string name="whats_new_body">v3.1.0:
-• 8 selectable Home Screen launcher icons: Default, Dark, Liquid Light/Dark, Lunar New Year, New Year, Noel &amp; Halloween.
-• Cinematic startup animation: 3D phone scan, camera flash burst, classic logo reveal &amp; zoom into app.
-• Upgraded Signature Studio: Upload photo &amp; auto-remove background, save reusable signatures &amp; pick PDF placement.</string>
+    <string name="whats_new_body">v5.7.0:
+• Task-matched loading animations: processing overlay &amp; status banner now play the live animated ApexIcon of the running task while respecting system Reduced Motion.
+• Full ApexIcons sync across all 7 PDF viewers (Adobe, CamScanner, Drive, OneDrive, QuickLook, Word &amp; WPS) + smooth restored tool animations.
+• Open PDF with ApexScan: register as a PDF viewer from any file manager or app with safe local import &amp; SHA-256 verification.
+• Crash-free sharing: FileProvider URI guard, ClipData &amp; friendly error handling via ExternalFileBridge.
+• 13 selectable launcher icons (incl. Green &amp; Pink), 512×512 WebP logo optimization (saving 13.9 MB), synced backup rules &amp; StateFlow task management.
+• Modular architecture (ToolActionDialogs, ExternalFileBridge, DocumentIntelligence, PDF Organizer &amp; true redaction) + 10 JVM unit test suites.</string>
     <string name="guide_title">User Guide (HDSD)</string>
     <string name="guide_body">1. Camera Scan: Tap the glowing camera orb. Toggle Auto/Manual capture at the top. Auto captures automatically when the document is steady inside the green frame.\n2. Multi-Axis Warp &amp; Fold Flattening: In Review, tap Tune. Drag 4 green corners or 4 cyan edge midpoints for Photoshop-style skew. Switch to Fold Warp to add multiple vertical/horizontal Gaussian crease axes.\n3. Colored Paper &amp; Smart Fill: Use Colored Paper filter for pastel/yellow/blue paper, and Paper Fill to pad missing borders using the real sampled paper tone.\n4. PDF Preview &amp; Quick Edit: Tap any saved PDF on the Home tab to preview every page and apply Split, Compress, Logo Watermark, Remove Stamp, Sign, Lock AES-128, or Print directly.</string>
     <string name="logo_launcher_updated">Home screen icon updated! It may take 1–2s for your launcher to refresh.</string>

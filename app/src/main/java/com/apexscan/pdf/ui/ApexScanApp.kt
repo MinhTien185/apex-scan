@@ -87,6 +87,7 @@ import com.apexscan.pdf.data.local.LocalStoragePaths
 import com.apexscan.pdf.domain.backup.BackupUseCases
 import com.apexscan.pdf.domain.ocr.OcrUseCases
 import com.apexscan.pdf.ui.documents.DocumentInsightDialog
+import com.apexscan.pdf.ui.components.ApexIconId
 import com.apexscan.pdf.ui.components.CompressPdfDialog
 import com.apexscan.pdf.ui.components.LockPdfDialog
 import com.apexscan.pdf.ui.components.LogoWatermarkOptionsDialog
@@ -216,7 +217,7 @@ fun ApexScanApp(
     LaunchedEffect(externalPdfUri) {
         val uri = externalPdfUri ?: return@LaunchedEffect
         onConsumeExternalPdf()
-        apexViewModel.startTask()
+        apexViewModel.startTask(context.getString(R.string.open_pdf), ApexIconId.VIEW_PDF)
         runCatching {
             withContext(Dispatchers.IO) {
                 ExternalFileBridge.importExternalPdf(context, uri, repository.exportsDir)
@@ -253,7 +254,7 @@ fun ApexScanApp(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 2)
     ) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        apexViewModel.startTask()
+        apexViewModel.startTask(context.getString(R.string.tool_id_card), ApexIconId.ID_CARD)
         scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
@@ -274,7 +275,7 @@ fun ApexScanApp(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        apexViewModel.startTask()
+        apexViewModel.startTask(context.getString(if (pendingTool == PdfToolType.SCAN_QR) R.string.tool_qr else R.string.tool_ocr), if (pendingTool == PdfToolType.SCAN_QR) ApexIconId.SCAN_QR else ApexIconId.OCR)
         scope.launch {
             if (pendingTool == PdfToolType.SCAN_QR) {
                 runCatching {
@@ -315,7 +316,7 @@ fun ApexScanApp(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        apexViewModel.startTask()
+        apexViewModel.startTask(context.getString(R.string.tool_restore_photo), ApexIconId.RESTORE)
         scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) { PdfExtendedToolkit.restorePhotoToGallery(context, uri) }
@@ -352,7 +353,7 @@ fun ApexScanApp(
             PdfToolType.LOCK_PDF -> showLockDialog = true
             PdfToolType.ADD_LOGO_WATERMARK -> logoImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             PdfToolType.PDF_TO_IMAGES -> {
-                apexViewModel.startTask()
+                apexViewModel.startTask(context.getString(R.string.tool_pdf_to_img), ApexIconId.PDF_IMAGES)
                 scope.launch {
                     runCatching { withContext(Dispatchers.IO) { PdfExtendedToolkit.pdfToImages(context, uri) } }
                         .onSuccess { c -> apexViewModel.finishTask(); showMsg(context.getString(R.string.saved_images_count, c)) }
@@ -360,7 +361,7 @@ fun ApexScanApp(
                 }
             }
             PdfToolType.PDF_TO_LONG_IMAGE -> {
-                apexViewModel.startTask()
+                apexViewModel.startTask(context.getString(R.string.tool_pdf_to_long), ApexIconId.LONG_IMAGE)
                 scope.launch {
                     runCatching { withContext(Dispatchers.IO) { PdfExtendedToolkit.pdfToLongImage(context, uri) } }
                         .onSuccess { n -> apexViewModel.finishTask(); showMsg(context.getString(R.string.saved_to_gallery, n)) }
@@ -368,7 +369,7 @@ fun ApexScanApp(
                 }
             }
             PdfToolType.REMOVE_STAMP -> {
-                apexViewModel.startTask()
+                apexViewModel.startTask(context.getString(R.string.tool_remove_stamp), ApexIconId.REMOVE_STAMP)
                 scope.launch {
                     runCatching { withContext(Dispatchers.IO) { PdfExtendedToolkit.removeStampsAndWatermarks(context, uri, repository.exportsDir) } }
                         .onSuccess { doc -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
@@ -376,7 +377,7 @@ fun ApexScanApp(
                 }
             }
             PdfToolType.TIMESTAMP -> {
-                apexViewModel.startTask()
+                apexViewModel.startTask(context.getString(R.string.tool_timestamp), ApexIconId.TIMESTAMP)
                 scope.launch {
                     runCatching { withContext(Dispatchers.IO) { PdfExtendedToolkit.addTimestampToPdf(context, uri, repository.exportsDir) } }
                         .onSuccess { doc -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
@@ -390,7 +391,7 @@ fun ApexScanApp(
                 currentScreen = AppScreen.PdfOrganizer(uri.toString())
             }
             PdfToolType.SPLIT_BOOK -> {
-                apexViewModel.startTask()
+                apexViewModel.startTask(context.getString(R.string.tool_split_book), ApexIconId.SPLIT_BOOK)
                 scope.launch {
                     runCatching {
                         withContext(Dispatchers.IO) {
@@ -414,7 +415,7 @@ fun ApexScanApp(
             }
             PdfToolType.PRINT_PDF -> PdfExtendedToolkit.printPdf(context, uri)
             PdfToolType.EXPORT_WORD -> {
-                apexViewModel.startTask()
+                apexViewModel.startTask(context.getString(R.string.tool_to_word), ApexIconId.WORD)
                 scope.launch {
                     runCatching {
                         withContext(Dispatchers.IO) {
@@ -429,7 +430,7 @@ fun ApexScanApp(
                 }
             }
             PdfToolType.EXPORT_EXCEL -> {
-                apexViewModel.startTask()
+                apexViewModel.startTask(context.getString(R.string.tool_to_excel), ApexIconId.EXCEL)
                 scope.launch {
                     runCatching {
                         withContext(Dispatchers.IO) {
@@ -458,7 +459,7 @@ fun ApexScanApp(
             if (uris.isNotEmpty()) showMsg(context.getString(R.string.tool_need_two_pdfs))
             return@rememberLauncherForActivityResult
         }
-        apexViewModel.startTask()
+        apexViewModel.startTask(context.getString(R.string.tool_merge), ApexIconId.MERGE)
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { PdfToolkit.mergePdfs(context, uris, "Merged_${System.currentTimeMillis() % 100000}", repository.exportsDir) } }
                 .onSuccess { doc -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
@@ -488,8 +489,7 @@ fun ApexScanApp(
 
     fun exportLibraryBackup(asCsv: Boolean) {
         scope.launch {
-            apexViewModel.startTask()
-            apexViewModel.startTask(context.getString(if (asCsv) R.string.eco_export_csv else R.string.eco_export_markdown))
+            apexViewModel.startTask(context.getString(if (asCsv) R.string.eco_export_csv else R.string.eco_export_markdown), ApexIconId.DOWNLOAD)
             runCatching {
                 withContext(Dispatchers.IO) {
                     val outDir = LocalStoragePaths.cacheExportsDir(context)
@@ -672,8 +672,7 @@ fun ApexScanApp(
                     onCancel = { currentScreen = AppScreen.Home },
                     onExport = { plan ->
                         scope.launch {
-                            apexViewModel.startTask()
-                            apexViewModel.startTask(context.getString(R.string.pro_organizer_title))
+                            apexViewModel.startTask(context.getString(R.string.pro_organizer_title), ApexIconId.ORGANIZE)
                             val title = "Organized_${System.currentTimeMillis() % 100000}"
                             runCatching {
                                 withContext(Dispatchers.IO) {
@@ -718,7 +717,7 @@ fun ApexScanApp(
                         currentScreen = AppScreen.Home
                     },
                     onApply = { overlays, prefix ->
-                        apexViewModel.startTask()
+                        apexViewModel.startTask(context.getString(R.string.tool_sign_pdf), ApexIconId.SIGN)
                         val targetUri = Uri.parse(screen.pdfUriString)
                         currentScreen = AppScreen.Home
                         pendingSignatureBmp = null
@@ -798,7 +797,7 @@ fun ApexScanApp(
                     },
                     onExportPdf = { docTitle ->
                         if (sessionPages.isEmpty()) return@ReviewExportScreen
-                        apexViewModel.startTask()
+                        apexViewModel.startTask(context.getString(R.string.processing), ApexIconId.VIEW_PDF)
                         scope.launch {
                             runCatching {
                                 withContext(Dispatchers.IO) {
@@ -838,7 +837,7 @@ fun ApexScanApp(
                 val pdfU = activeToolUri ?: return@LogoWatermarkOptionsDialog
                 val logoU = activeLogoUri ?: return@LogoWatermarkOptionsDialog
                 showLogoOptionsDialog = false
-                apexViewModel.startTask()
+                apexViewModel.startTask(context.getString(R.string.tool_logo_short), ApexIconId.LOGO)
                 scope.launch {
                     runCatching {
                         withContext(Dispatchers.IO) {
@@ -872,7 +871,7 @@ fun ApexScanApp(
             onApply = { rangeText ->
                 val uri = activeToolUri ?: return@SplitPdfDialog
                 showSplitDialog = false
-                apexViewModel.startTask()
+                apexViewModel.startTask(context.getString(R.string.tool_split), ApexIconId.SPLIT)
                 scope.launch {
                     runCatching { withContext(Dispatchers.IO) { PdfToolkit.splitPdf(context, uri, rangeText, "Split_${System.currentTimeMillis() % 100000}", repository.exportsDir) } }
                         .onSuccess { doc -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
@@ -888,7 +887,7 @@ fun ApexScanApp(
             onApply = { selectedPreset ->
                 val uri = activeToolUri ?: return@CompressPdfDialog
                 showCompressDialog = false
-                apexViewModel.startTask()
+                apexViewModel.startTask(context.getString(R.string.tool_compress), ApexIconId.COMPRESS)
                 scope.launch {
                     runCatching { withContext(Dispatchers.IO) { PdfToolkit.compressPdf(context, uri, selectedPreset, "Compressed_${System.currentTimeMillis() % 100000}", repository.exportsDir) } }
                         .onSuccess { (doc, orig) -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_success_compress, PdfToolkit.formatFileSize(orig), PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
@@ -904,7 +903,7 @@ fun ApexScanApp(
             onApply = { stampText ->
                 val uri = activeToolUri ?: return@WatermarkPdfDialog
                 showWatermarkDialog = false
-                apexViewModel.startTask()
+                apexViewModel.startTask(context.getString(R.string.tool_watermark), ApexIconId.WATERMARK)
                 scope.launch {
                     runCatching { withContext(Dispatchers.IO) { PdfToolkit.watermarkPdf(context, uri, stampText, "Watermarked_${System.currentTimeMillis() % 100000}", repository.exportsDir) } }
                         .onSuccess { doc -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.tool_success_generic, doc.title, PdfToolkit.formatFileSize(doc.fileSizeBytes))) }
@@ -920,7 +919,7 @@ fun ApexScanApp(
             onApply = { passwordText ->
                 val uri = activeToolUri ?: return@LockPdfDialog
                 showLockDialog = false
-                apexViewModel.startTask()
+                apexViewModel.startTask(context.getString(R.string.tool_lock_pdf), ApexIconId.LOCK)
                 scope.launch {
                     runCatching { withContext(Dispatchers.IO) { AdvancedToolsEngine.lockPdfWithPassword(context, uri, passwordText, repository.exportsDir) } }
                         .onSuccess { doc -> documents = repository.saveDocument(doc); apexViewModel.finishTask(); showMsg(context.getString(R.string.lock_success, doc.title)) }
