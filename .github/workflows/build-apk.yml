@@ -4,6 +4,12 @@ on:
   push:
     branches: [ main, master ]
     tags: [ 'v*' ]
+    # Chỉ đẩy file zip thì chưa build, chờ giải nén xong
+    paths-ignore: [ 'ApexScan-PDF-Android*.zip' ]
+  workflow_run:
+    workflows: [ "Unzip and Update" ]
+    types: [ completed ]
+    branches: [ main ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
@@ -23,6 +29,7 @@ permissions:
 
 jobs:
   build-and-organize:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
 
     steps:
