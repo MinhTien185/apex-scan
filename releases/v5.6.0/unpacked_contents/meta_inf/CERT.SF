@@ -1,10 +1,10 @@
 Signature-Version: 1.0
 Created-By: Android Gradle 9.3.3
-SHA-256-Digest-Manifest: J50pCo5Jt/wPJ627hzV2KVviIvij5fKDNhrYbHIb/EQ=
+SHA-256-Digest-Manifest: otAmoV89VGashAAe65CHgTaAgF1eTj4vtu4ekVMUUPk=
 X-Android-APK-Signed: 2, 3
 
 Name: AndroidManifest.xml
-SHA-256-Digest: SWjJysr9ghTgz37DeGFzGY6q4jRrTJ4syPrQ+/VRKk4=
+SHA-256-Digest: otjE+iy24qqd80IvXCYV6tQ01EI73JdUbtehx//qkiM=
 
 Name: DebugProbesKt.bin
 SHA-256-Digest: J5JwGqN5sZzpUMmX6fGo7x3RaJgYMZDYkkXqeCjUMyg=
@@ -263,7 +263,7 @@ Name: META-INF/services/kotlinx.coroutines.internal.MainDispatcherFact
 SHA-256-Digest: CvpiKzNhVHqONkAL//lJVL9QOZGQGXeAZRDX9l7tM4E=
 
 Name: META-INF/version-control-info.textproto
-SHA-256-Digest: lnQk2uOsefQLSInJ/isahQ3TdGTpBaFLKBYBXikyyqM=
+SHA-256-Digest: abVQGc32or8ww720tURmn8rVzzWcZw9vaikZ+1X7MuE=
 
 Name: assets/com/tom_roush/fontbox/resources/cmap/83pv-RKSJ-H
 SHA-256-Digest: Dp4Tz3YF2iIy+F48TPklBVdJDTCYRnfw8PpnJWdFV7E=
@@ -605,7 +605,7 @@ Name: assets/com/tom_roush/pdfbox/resources/ttf/LiberationSans-Regular
 SHA-256-Digest: mQz9PdST/ad0nGXrA8VBmx06OuqUciHkYN0UISQ/L8Q=
 
 Name: assets/dexopt/baseline.prof
-SHA-256-Digest: tNQVokKMRVCujEPuHoWebEJsdJ+GO399BZfVQgEGBjg=
+SHA-256-Digest: A/qAAUsd9W8twftyVys+RTeBUroXCrAPeoNztvZOnrM=
 
 Name: assets/dexopt/baseline.profm
 SHA-256-Digest: 60oIpPsns8jNuRLSXFVOcq4WJp40QG7kQvX49q0oVAE=
@@ -717,7 +717,7 @@ Name: classes2.dex
 SHA-256-Digest: g4mlPlc2Q+C/x1KqaXXPYDsa+QNYWYGJnWrGnnAYF98=
 
 Name: classes3.dex
-SHA-256-Digest: ifarvwGqBU6ck8UQgTZmL+LFB+09XXcB70CV8m4U0BU=
+SHA-256-Digest: o5Vts4BgFalvc5Bwacdr1nj5LW0ablLY9dtMOdVKH+g=
 
 Name: classes4.dex
 SHA-256-Digest: RWepJ2Z3EjMQxRr07MCIh+Ws5cFiylxomhgoICmsgCc=
