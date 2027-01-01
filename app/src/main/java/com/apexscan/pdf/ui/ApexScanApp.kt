@@ -104,6 +104,7 @@ import com.apexscan.pdf.ui.screens.PdfPlacementScreen
 import com.apexscan.pdf.ui.screens.SignaturePadScreen
 import com.apexscan.pdf.ui.screens.TransformWarpScreen
 import com.apexscan.pdf.util.LocaleManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -217,18 +218,23 @@ fun ApexScanApp(
     LaunchedEffect(externalPdfUri) {
         val uri = externalPdfUri ?: return@LaunchedEffect
         onConsumeExternalPdf()
-        apexViewModel.startTask(context.getString(R.string.open_pdf), ApexIconId.VIEW_PDF)
-        runCatching {
-            withContext(Dispatchers.IO) {
-                ExternalFileBridge.importExternalPdf(context, uri, repository.exportsDir)
+        // Launch on rememberCoroutineScope() so clearing externalPdfUri does NOT cancel this import.
+        scope.launch {
+            apexViewModel.startTask(context.getString(R.string.open_pdf), ApexIconId.VIEW_PDF)
+            try {
+                val doc = withContext(Dispatchers.IO) {
+                    ExternalFileBridge.importExternalPdf(context, uri, repository.exportsDir)
+                }
+                documents = repository.saveDocument(doc)
+                apexViewModel.finishTask()
+                currentScreen = AppScreen.PdfPreview(doc)
+            } catch (e: CancellationException) {
+                apexViewModel.finishTask()
+                throw e
+            } catch (err: Throwable) {
+                apexViewModel.finishTask()
+                showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: err.javaClass.simpleName))
             }
-        }.onSuccess { doc ->
-            documents = repository.saveDocument(doc)
-            apexViewModel.finishTask()
-            currentScreen = AppScreen.PdfPreview(doc)
-        }.onFailure { err ->
-            apexViewModel.finishTask()
-            showMsg(context.getString(R.string.tool_error, err.localizedMessage ?: err.javaClass.simpleName))
         }
     }
 
