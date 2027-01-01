@@ -147,16 +147,19 @@ class DocumentEnhancementMathTest {
 
     @Test
     fun claheLuminance_boostsLowContrastWhilePreservingGrayBounds() {
-        val w = 32
-        val h = 32
+        val w = 64
+        val h = 64
         val pixels = IntArray(w * h) { i ->
-            val v = if ((i % w) < w / 2) 110 else 135
+            // 16px-wide alternating stripes so every 4x4 tile contains both 110 and 135 levels
+            val v = if (((i % w) % 16) < 8) 110 else 135
             (0xFF shl 24) or (v shl 16) or (v shl 8) or v
         }
         DocumentEnhancementMath.applyClaheLuminance(pixels, w, h, tilesX = 4, tilesY = 4, clipFactor = 2.5f)
-        val left = DocumentEnhancementMath.luminance(pixels[4])
-        val right = DocumentEnhancementMath.luminance(pixels[24])
-        assertTrue("Expected CLAHE contrast separation > 25, got ${right - left}", right - left > 25)
+        val dark = DocumentEnhancementMath.luminance(pixels[2])
+        val light = DocumentEnhancementMath.luminance(pixels[10])
+        assertTrue("Expected dark tone preserved near 110, got $dark", dark in 90..130)
+        assertTrue("Expected light tone preserved near 135, got $light", light in 120..160)
+        assertTrue("Expected CLAHE contrast separation > 25, got ${light - dark}", light - dark > 25)
     }
 
     @Test

@@ -641,7 +641,7 @@ object DocumentEnhancementMath {
                 }
                 if (count == 0) continue
 
-                val clipLimit = max(1, ((clipFactor * count) / 256f).roundToInt())
+                val clipLimit = max(2, ((clipFactor * count) / 256f).roundToInt())
                 var excess = 0
                 for (b in 0 until 256) {
                     if (hist[b] > clipLimit) {
@@ -649,17 +649,14 @@ object DocumentEnhancementMath {
                         hist[b] = clipLimit
                     }
                 }
-                val bonus = excess / 256
-                val rem = excess % 256
-                for (b in 0 until 256) {
-                    hist[b] += bonus + if (b < rem) 1 else 0
-                }
-
-                var cdf = 0
+                // Distribute clipped excess evenly across all 256 bins via Double accumulator
+                // to avoid dark-bin bias on small tiles where excess < 256.
+                val addPerBin = excess.toDouble() / 256.0
+                var cdf = 0.0
                 val lut = luts[ty * gx + tx]
-                val scale = 255f / count
+                val scale = 255.0 / count
                 for (b in 0 until 256) {
-                    cdf += hist[b]
+                    cdf += hist[b] + addPerBin
                     lut[b] = (cdf * scale).roundToInt().coerceIn(0, 255)
                 }
             }
