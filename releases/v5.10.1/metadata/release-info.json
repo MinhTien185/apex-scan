@@ -1,0 +1,7 @@
+{
+  "app": "ApexScan PDF",
+  "package": "com.apexscan.pdf",
+  "version": "5.10.1",
+  "signature_algorithm": "SHA256withRSA",
+  "built_at_utc": "2027-01-01T02:10:50Z"
+}
