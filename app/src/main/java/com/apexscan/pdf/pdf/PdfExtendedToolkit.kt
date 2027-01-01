@@ -30,6 +30,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.apexscan.pdf.image.DocumentEnhancementMath
 import com.apexscan.pdf.image.ImageDecodeHelper
 import java.io.File
 import java.io.FileInputStream
@@ -271,24 +272,7 @@ object PdfExtendedToolkit {
 
                             val pixels = IntArray(bmpW * bmpH)
                             bmp.getPixels(pixels, 0, bmpW, 0, 0, bmpW, bmpH)
-                            val hsv = FloatArray(3)
-                            for (p in pixels.indices) {
-                                val c = pixels[p]
-                                val r = (c shr 16) and 0xFF
-                                val g = (c shr 8) and 0xFF
-                                val b = c and 0xFF
-                                val lum = (r * 299 + g * 587 + b * 114) / 1000
-                                Color.colorToHSV(c, hsv)
-                                val isColoredStamp = hsv[1] > 0.24f && hsv[2] > 0.30f
-                                val isFaintWatermark = lum > 178
-                                if (isColoredStamp || isFaintWatermark) {
-                                    pixels[p] = Color.WHITE
-                                } else {
-                                    // Deepen dark printed text slightly
-                                    val dark = (lum * 0.85f).roundToInt().coerceIn(0, 255)
-                                    pixels[p] = Color.rgb(dark, dark, dark)
-                                }
-                            }
+                            DocumentEnhancementMath.removeStampsAndWatermarksAdvanced(pixels, bmpW, bmpH)
                             bmp.setPixels(pixels, 0, bmpW, 0, 0, bmpW, bmpH)
 
                             val pi = PdfDocument.PageInfo.Builder(pdfW, pdfH, i + 1).create()
@@ -328,24 +312,7 @@ object PdfExtendedToolkit {
         val pixels = IntArray(w * h)
         mutable.getPixels(pixels, 0, w, 0, 0, w, h)
 
-        var minLum = 255
-        var maxLum = 0
-        for (i in pixels.indices step max(1, pixels.size / 15000)) {
-            val c = pixels[i]
-            val l = (((c shr 16) and 0xFF) * 299 + ((c shr 8) and 0xFF) * 587 + (c and 0xFF) * 114) / 1000
-            if (l < minLum) minLum = l
-            if (l > maxLum) maxLum = l
-        }
-        val range = (maxLum - minLum).coerceAtLeast(32)
-        val scale = 255f / range
-
-        for (i in pixels.indices) {
-            val c = pixels[i]
-            val r = (((((c shr 16) and 0xFF) - minLum) * scale)).roundToInt().coerceIn(0, 255)
-            val g = (((((c shr 8) and 0xFF) - minLum) * scale)).roundToInt().coerceIn(0, 255)
-            val b = ((((c and 0xFF) - minLum) * scale)).roundToInt().coerceIn(0, 255)
-            pixels[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-        }
+        DocumentEnhancementMath.applyPercentileContrastStretch(pixels, w, h, lowPct = 0.01f, highPct = 0.99f, gamma = 0.94f)
 
         // Crisp 4-neighbor sharpening pass
         val copy = pixels.copyOf()

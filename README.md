@@ -1,4 +1,4 @@
-# ApexScan PDF (Android) — v5.7.0
+# ApexScan PDF (Android) — v5.10.0
 
 **English** | **Tiếng Việt**
 
@@ -6,7 +6,9 @@ Modern Android PDF document scanner and offline PDF toolkit built with **Kotlin*
 
 ---
 
-## Có gì mới / What's New (v5.7.0 / build 56)
+## Có gì mới / What's New (v5.10.0 / build 59)
+
+- **Upgraded Pure-Kotlin Scan Algorithms (`DocumentEnhancementMath.kt`)**: Sauvola adaptive binarization using dual integral images ($O(1)$ per pixel), local background illumination division with per-pixel anti-clip gain field (preserves red stamps & colored ink), and two-stage horizontal projection-profile deskew estimation with guard rails.
 
 - **Task-Matched Loading Animations (Animation theo đúng tác vụ)**: Processing overlay and `TaskStatusBanner` display the live animated `ApexIcon` of the active task (`PDF_IMAGES`, `COMPRESS`, `SPLIT`, `OCR`, `WORD`, `EXCEL`, `SIGN`, etc.) instead of a generic spinner, while respecting Android's system Reduced Motion setting (`ANIMATOR_DURATION_SCALE`).
 - **Synced ApexIcons Across All 7 Viewers**: Unified `ApexIcons` mapping inside `Adobe`, `CamScanner`, `Drive`, `OneDrive`, `QuickLook`, `Word`, and `WPS` viewers (`ViewerApexIcons.kt`), with lively synchronized animations in both `AnimatedToolIcon` and `ToolGridSheet`.
@@ -68,5 +70,10 @@ app/src/main/java/com/apexscan/pdf/
 
 ## Testing & CI/CD
 
-- **10 JVM unit test files** under `app/src/test/java/com/apexscan/pdf/` covering `DocumentQueryEngine`, `ProPdfEngines`, `ScanQualityAdvisor`, `DocumentIntelligenceEngine`, `LibraryBackupManager`, `ArchitectureUseCases`, `PreferencesBackupContractTest`, `ExternalFileBridgeAndRestoreTest`, and more.
+- **11 JVM unit test files** under `app/src/test/java/com/apexscan/pdf/` covering `DocumentQueryEngine`, `ProPdfEngines`, `ScanQualityAdvisor`, `DocumentIntelligenceEngine`, `LibraryBackupManager`, `ArchitectureUseCases`, `PreferencesBackupContractTest`, `ExternalFileBridgeAndRestoreTest`, and more.
 - **GitHub Actions (`.github/workflows/build-apk.yml`)**: Automatically runs after `"Unzip and Update"` (or manual `workflow_dispatch`), removes any legacy duplicate logo PNGs if WebP exists, runs `testDebugUnitTest` and `assembleRelease`, verifies SHA-256 signature with `apksigner`, logs APK size into `$GITHUB_STEP_SUMMARY`, and organizes outputs under `releases/v<version>/`.
+
+### v5.10.0 Offline Document Enhancement Algorithms
+- **HSV Wrap-Around Red/Blue Stamp Removal + CMYK Black-Channel Preservation**: Isolates red (`H ∈ [0°..24°] ∪ [328°..360°]`) and blue (`H ∈ [182°..262°]`) seals with 1-px halo suppression while preserving dark printed text overlapped by translucent stamps via `K = 1 - max(R,G,B)/255`, plus adaptive **Otsu** watermark cutoff.
+- **Percentile Contrast Stretch (1%–99%) & Gamma Lift**: Outlier-resistant histogram clipping in `restorePhotoToGallery` so dead/hot pixels never ruin photo restoration.
+- **Signature Extraction (Otsu + 3×3 Morphological Closing)**: Pure-Kotlin transparent background remover bridging broken pen strokes.

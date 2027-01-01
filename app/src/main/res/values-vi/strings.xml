@@ -182,7 +182,15 @@
     <string name="logo_opacity_label">Độ mờ: %1$d%%</string>
     <string name="logo_size_label">Kích thước: %1$d%%</string>
     <string name="whats_new_title">Có gì mới? (What\'s New?)</string>
-    <string name="whats_new_body">v5.7.0:
+    <string name="whats_new_body">v5.10.0:
+• Tự động tìm gáy sách bằng Vertical Projection (dò rãnh bóng gáy hoặc khoảng trắng lớn nhất trong BookSpreadSplitter).
+• Bổ sung thuật toán tăng tương phản cục bộ CLAHE nội suy song tuyến trên kênh sáng.
+• Bổ sung thuật toán tự dọn viền đen sau khi nắn phối cảnh.
+• Nâng cấp xóa dấu mộc &amp; watermark (mặt nạ HSV đỏ/xanh wrap-around + giữ chữ đen kênh K CMYK dưới dấu + ngưỡng Otsu thích ứng).
+• Nâng cấp phục hồi ảnh bằng giãn tương phản phân vị 1%–99% chống nhiễu điểm chết &amp; nâng gamma.
+• Bổ sung thuật toán tách chữ ký thuần Kotlin (mặt nạ alpha Otsu + đóng hình thái 3×3 nối nét).
+• Nâng cấp thuật toán xử lý ảnh (Sauvola nhị phân hóa ảnh tích phân kép O(1), khử bóng cục bộ chống cháy đỏ dấu mộc và ước lượng góc nghiêng Projection-Profile deskew).
+• 11 bộ kiểm thử JVM xác minh toán học ảnh, backup contract và khôi phục an toàn.
 • Animation đang xử lý theo đúng tác vụ: màn hình chờ và banner tiến độ hiển thị trực tiếp biểu tượng ApexIcon động của công cụ đang chạy, đồng thời tôn trọng cài đặt giảm chuyển động của máy.
 • Đồng bộ bộ icon ApexIcons trên cả 7 trình xem PDF (Adobe, CamScanner, Drive, OneDrive, QuickLook, Word &amp; WPS) và giữ chuyển động mượt mà cho toàn bộ icon công cụ.
 • Mở PDF bằng ApexScan: hiển thị app khi bấm mở tệp PDF từ trình quản lý tệp hoặc app khác, tự nhập an toàn và tính SHA-256.

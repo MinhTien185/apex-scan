@@ -110,21 +110,7 @@ object PaperFilterProcessor {
     }
 
     private fun applyMagicColor(pixels: IntArray, src: Bitmap) {
-        val bg = SurfaceWarpEngine.samplePaperBackgroundColor(src)
-        val br = max(125, (bg shr 16) and 0xFF)
-        val bgC = max(125, (bg shr 8) and 0xFF)
-        val bb = max(125, bg and 0xFF)
-        val scaleR = 248f / br
-        val scaleG = 248f / bgC
-        val scaleB = 248f / bb
-
-        for (i in pixels.indices) {
-            val c = pixels[i]
-            val r = contrastAdjust((((c shr 16) and 0xFF) * scaleR).roundToInt().coerceIn(0, 255), 1.26f)
-            val g = contrastAdjust((((c shr 8) and 0xFF) * scaleG).roundToInt().coerceIn(0, 255), 1.26f)
-            val b = contrastAdjust(((c and 0xFF) * scaleB).roundToInt().coerceIn(0, 255), 1.26f)
-            pixels[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-        }
+        DocumentEnhancementMath.applyAntiClipShadowRemoval(pixels, src.width, src.height)
     }
 
     private fun applyColoredPaperEnhance(pixels: IntArray) {
@@ -143,43 +129,23 @@ object PaperFilterProcessor {
     }
 
     private fun applyAdaptiveThreshold(pixels: IntArray, w: Int, h: Int) {
-        val lum = IntArray(w * h)
-        for (i in pixels.indices) {
-            val c = pixels[i]
-            lum[i] = (((c shr 16) and 0xFF) * 299 + ((c shr 8) and 0xFF) * 587 + (c and 0xFF) * 114) / 1000
-        }
+        DocumentEnhancementMath.applySauvolaBinarization(pixels, w, h)
+    }
 
-        val stride = w + 1
-        val integral = LongArray((w + 1) * (h + 1))
-        for (y in 0 until h) {
-            var rowSum = 0L
-            val rowOff = y * w
-            val intCurr = (y + 1) * stride
-            val intPrev = y * stride
-            for (x in 0 until w) {
-                rowSum += lum[rowOff + x]
-                integral[intCurr + x + 1] = integral[intPrev + x + 1] + rowSum
-            }
-        }
-
-        val radius = max(10, min(w, h) / 28)
-        val bias = 13
-
-        for (y in 0 until h) {
-            val y1 = max(0, y - radius)
-            val y2 = min(h - 1, y + radius)
-            val rowOff = y * w
-            val intTop = y1 * stride
-            val intBot = (y2 + 1) * stride
-            for (x in 0 until w) {
-                val x1 = max(0, x - radius)
-                val x2 = min(w - 1, x + radius)
-                val area = (x2 - x1 + 1) * (y2 - y1 + 1)
-                val sum = integral[intBot + x2 + 1] - integral[intTop + x2 + 1] - integral[intBot + x1] + integral[intTop + x1]
-                val out = if (lum[rowOff + x] < (sum / area).toInt() - bias) 22 else 252
-                pixels[rowOff + x] = (0xFF shl 24) or (out shl 16) or (out shl 8) or out
-            }
-        }
+    /**
+     * Detects text skew angle (degrees) using downscaled projection-profile variance search.
+     */
+    fun detectDeskewAngle(src: Bitmap): Float {
+        val targetW = min(360, src.width)
+        val scale = targetW.toFloat() / max(1, src.width)
+        val targetH = max(1, (src.height * scale).roundToInt())
+        val small = if (src.width > targetW) Bitmap.createScaledBitmap(src, targetW, targetH, true) else src
+        val px = IntArray(small.width * small.height)
+        small.getPixels(px, 0, small.width, 0, 0, small.width, small.height)
+        val lum = IntArray(px.size) { DocumentEnhancementMath.luminance(px[it]) }
+        val angle = DocumentEnhancementMath.estimateDeskewAngleDegrees(lum, small.width, small.height)
+        if (small !== src) small.recycle()
+        return angle
     }
 
     private fun applyGrayscale(pixels: IntArray) {

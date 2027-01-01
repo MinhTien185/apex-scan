@@ -182,7 +182,15 @@
     <string name="logo_opacity_label">Opacity: %1$d%%</string>
     <string name="logo_size_label">Size: %1$d%%</string>
     <string name="whats_new_title">What\'s New?</string>
-    <string name="whats_new_body">v5.7.0:
+    <string name="whats_new_body">v5.10.0:
+• Smart Book Spread Gutter Detection (vertical projection shadow-valley / white-gap finder wired into BookSpreadSplitter).
+• Added pure-Kotlin luminance-channel bilinear CLAHE contrast enhancement.
+• Added adaptive post-warp dark border cleanup.
+• Upgraded stamp/watermark removal (HSV wrap-around red/blue seal masking + CMYK black-channel text preservation + adaptive Otsu watermark cutoff).
+• Upgraded photo restoration with outlier-resistant 1%–99% percentile contrast stretch &amp; gamma lift.
+• Added pure-Kotlin signature extraction (Otsu alpha mask + 3×3 morphological closing).
+• Upgraded scan algorithms (Sauvola dual-integral-image binarization, anti-clip local shadow removal preserving red stamps, and projection-profile deskew angle estimator).
+• 11 JVM unit test suites verifying image math, backup contract &amp; restore integrity.
 • Task-matched loading animations: processing overlay &amp; status banner now play the live animated ApexIcon of the running task while respecting system Reduced Motion.
 • Full ApexIcons sync across all 7 PDF viewers (Adobe, CamScanner, Drive, OneDrive, QuickLook, Word &amp; WPS) + smooth restored tool animations.
 • Open PDF with ApexScan: register as a PDF viewer from any file manager or app with safe local import &amp; SHA-256 verification.

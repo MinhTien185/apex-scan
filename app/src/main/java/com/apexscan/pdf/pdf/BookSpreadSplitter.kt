@@ -8,6 +8,7 @@ import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import com.apexscan.pdf.image.DocumentEnhancementMath
 import java.io.File
 import java.io.FileOutputStream
 
@@ -44,7 +45,9 @@ object BookSpreadSplitter {
 
                             if (w > h * 1.15f) {
                                 // Wide spread -> split into Left & Right pages with gutter trim
-                                val half = w / 2
+                                val spreadPixels = IntArray(w * h)
+                                fullBmp.getPixels(spreadPixels, 0, w, 0, 0, w, h)
+                                val half = DocumentEnhancementMath.detectBookGutterX(spreadPixels, w, h)
                                 val trimPx = (w * trim).toInt()
                                 val leftW = (half - trimPx).coerceAtLeast(1)
                                 val rightX = (half + trimPx).coerceAtMost(w - 1)
